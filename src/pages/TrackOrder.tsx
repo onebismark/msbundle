@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  findOrder,
-  getOrders,
+  fetchPublicOrder,
+  getMyOrderIds,
   type Order,
   type OrderStatus,
 } from "../lib/orders";
@@ -13,14 +13,50 @@ export function TrackOrder() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialId = searchParams.get("id") ?? "";
   const [query, setQuery] = useState(initialId);
-  const [match, setMatch] = useState<Order | undefined>(() =>
-    initialId ? findOrder(initialId) : undefined,
-  );
+  const [match, setMatch] = useState<Order | undefined>(undefined);
   const [recent, setRecent] = useState<Order[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searched, setSearched] = useState(false);
+
+  // Orders placed from this phone/browser.
+  useEffect(() => {
+    let alive = true;
+    const ids = getMyOrderIds().slice(0, 8);
+    Promise.all(ids.map((i) => fetchPublicOrder(i).catch(() => null))).then((list) => {
+      if (alive) setRecent(list.filter((o): o is Order => !!o && o.paid !== false));
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const lookup = async (id: string) => {
+    if (!id.trim()) return;
+    setSearching(true);
+    try {
+      const found = (await fetchPublicOrder(id)) ?? undefined;
+      setMatch(found);
+      setSearchParams(found ? { id: found.id } : {});
+    } catch {
+      setMatch(undefined);
+    }
+    setSearched(true);
+    setSearching(false);
+  };
 
   useEffect(() => {
-    setRecent(getOrders());
+    if (initialId) void lookup(initialId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Keep a match that's still in progress fresh.
+  useEffect(() => {
+    if (!match || match.status === "completed" || match.status === "failed") return;
+    const t = window.setInterval(() => {
+      fetchPublicOrder(match.id).then((o) => o && setMatch(o)).catch(() => null);
+    }, 8000);
+    return () => window.clearInterval(t);
+  }, [match]);
 
   const justOrdered = useMemo(() => {
     if (!match) return false;
@@ -29,13 +65,7 @@ export function TrackOrder() {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    const found = findOrder(query);
-    setMatch(found);
-    if (found) {
-      setSearchParams({ id: found.id });
-    } else {
-      setSearchParams({});
-    }
+    void lookup(query);
   };
 
   return (
@@ -85,7 +115,10 @@ export function TrackOrder() {
         <input
           type="text"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setSearched(false);
+          }}
           placeholder="MSB-XXXXXX"
           className="flex-1 rounded-2xl bg-surface ring-1 ring-line focus:ring-brand-blue/60 focus:bg-surface-hover px-5 py-4 text-base text-fg placeholder:text-fg-subtle font-mono uppercase tracking-wider focus:outline-none transition"
         />
@@ -93,12 +126,12 @@ export function TrackOrder() {
           type="submit"
           className="px-6 py-4 rounded-2xl font-semibold text-white bg-gradient-to-r from-brand-blue to-brand-green hover:brightness-110 active:brightness-95 transition shadow-[0_8px_24px_-8px_rgba(30,215,96,0.4)]"
         >
-          Look up
+          {searching ? "Looking…" : "Look up"}
         </button>
       </form>
 
       {/* Result */}
-      {query && !match && (
+      {searched && !searching && query && !match && (
         <div className="mt-6 card-shadow rounded-2xl bg-card ring-1 ring-line p-6 text-center">
           <div className="text-fg-muted">
             No order found for{" "}
@@ -278,8 +311,8 @@ function OrderTimeline({ status }: { status: OrderStatus }) {
             Delivery failed
           </div>
           <div className="text-fg-muted">
-            We'll auto-refund within 24 hours. Or contact support for a manual
-            retry.
+            We'll resend it or refund you to your original payment method.
+            Contact support with your order ID if you haven't heard from us.
           </div>
         </div>
       </div>

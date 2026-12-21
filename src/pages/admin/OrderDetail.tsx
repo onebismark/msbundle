@@ -10,6 +10,9 @@ import {
   updateOrderNote,
   updateOrderPhone,
   updateOrderStatus,
+  retryOrder,
+  refundOrder,
+  refreshOrder,
 } from "../../lib/orders";
 import { getNetwork } from "../../lib/networks";
 import {
@@ -31,6 +34,7 @@ export function OrderDetail() {
   const [noteSaved, setNoteSaved] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
   // Re-fetch on focus / storage events / every 3s so admin sees fresh data
@@ -84,35 +88,60 @@ export function OrderDetail() {
 
   const net = getNetwork(order.network);
 
-  const handleStatusChange = (newStatus: OrderStatus) => {
-    if (newStatus === order.status) return;
-    const updated = updateOrderStatus(order.id, newStatus);
-    if (updated) {
-      setOrder(updated);
-      showToast(`Status changed to ${capitalize(newStatus)}`);
+  const run = async (fn: () => Promise<Order | null>, ok: string) => {
+    try {
+      const updated = await fn();
+      if (updated) {
+        setOrder(updated);
+        showToast(ok);
+      }
+      return updated;
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : "Something went wrong");
+      return null;
     }
   };
 
-  const handleSaveNote = () => {
-    const updated = updateOrderNote(order.id, noteDraft);
+  const handleStatusChange = (newStatus: OrderStatus) => {
+    if (newStatus === order.status) return;
+    void run(() => updateOrderStatus(order.id, newStatus), `Status changed to ${capitalize(newStatus)}`);
+  };
+
+  const handleSaveNote = async () => {
+    const updated = await run(() => updateOrderNote(order.id, noteDraft), "Note saved");
     if (updated) {
-      setOrder(updated);
       setNoteSaved(true);
       setTimeout(() => setNoteSaved(false), 1600);
     }
   };
 
   const handleSavePhone = (newPhone: string) => {
-    const updated = updateOrderPhone(order.id, newPhone);
-    if (updated) {
-      setOrder(updated);
-      showToast("Recipient number updated");
-    }
+    void run(() => updateOrderPhone(order.id, newPhone), "Recipient number updated");
   };
 
-  const handleDelete = () => {
-    if (deleteOrder(order.id)) {
+  const handleRetry = async (supplier?: "datahub" | "moolre") => {
+    setBusyAction(supplier ?? "retry");
+    await run(() => retryOrder(order.id, supplier), "Sent to supplier");
+    setBusyAction(null);
+  };
+  const handleRefund = async () => {
+    if (!window.confirm(`Refund ${order.id} to the customer through Paystack?`)) return;
+    setBusyAction("refund");
+    await run(() => refundOrder(order.id), "Refund started on Paystack");
+    setBusyAction(null);
+  };
+  const handleCheck = async () => {
+    setBusyAction("check");
+    await run(() => refreshOrder(order.id), "Status refreshed");
+    setBusyAction(null);
+  };
+
+  const handleDelete = async () => {
+    try {
+      await deleteOrder(order.id);
       navigate("/admin/orders");
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : "Couldn't delete");
     }
   };
 
@@ -273,8 +302,7 @@ export function OrderDetail() {
 
               {!order.paystackRef && (
                 <p className="text-xs text-fg-subtle">
-                  This order was saved without a Paystack payment (test mode or
-                  manual entry).
+                  This order was saved without a Paystack payment (manual entry).
                 </p>
               )}
             </div>
@@ -333,14 +361,77 @@ export function OrderDetail() {
             </div>
           </section>
 
+          {/* Delivery (supplier API) */}
+          <section className="card-shadow rounded-2xl bg-card ring-1 ring-line">
+            <header className="px-5 py-4 border-b border-line">
+              <h2 className="text-base font-semibold text-fg">Delivery</h2>
+              <p className="text-xs text-fg-muted mt-0.5">
+                {order.refunded ? "Refunded to the customer." : "Automatic delivery through your supplier API."}
+              </p>
+            </header>
+            <dl className="p-5 space-y-2 text-sm">
+              <InfoRow label="Supplier" value={order.supplier ?? "—"} />
+              <InfoRow label="Supplier ref" value={order.supplierRef ?? "—"} />
+              <InfoRow label="Supplier status" value={order.supplierStatus ?? "—"} />
+              <InfoRow label="Attempts" value={String(order.attempts ?? 0)} />
+              {order.supplierMessage && (
+                <p className="text-xs text-fg-muted pt-1 break-words">{order.supplierMessage}</p>
+              )}
+              {order.sentAt && order.deliveredAt && (
+                <InfoRow label="Delivered in" value={`${Math.max(0, Math.round((Date.parse(order.deliveredAt) - Date.parse(order.sentAt)) / 1000))}s`} />
+              )}
+              {(order.attemptLog?.length ?? 0) > 0 && (
+                <ul className="pt-2 space-y-1 text-xs text-fg-muted">
+                  {order.attemptLog!.map((a, i) => (
+                    <li key={i} className="break-words">
+                      {new Date(a.at).toLocaleTimeString()} · <span className="font-mono">{a.supplier}</span> · {a.result}
+                      {a.message ? ` — ${a.message}` : ""}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </dl>
+            <div className="px-5 pb-5 flex flex-wrap gap-2">
+              {order.status === "processing" && (
+                <button type="button" disabled={!!busyAction} onClick={handleCheck}
+                  className="px-4 py-2 rounded-lg text-sm font-semibold bg-surface ring-1 ring-line hover:bg-surface-hover disabled:opacity-50">
+                  {busyAction === "check" ? "Checking…" : "Check status now"}
+                </button>
+              )}
+              {(order.status === "pending" || order.status === "failed") && !order.refunded && (
+                <>
+                  <button type="button" disabled={!!busyAction} onClick={() => handleRetry()}
+                    className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-brand-blue to-brand-green disabled:opacity-50">
+                    {busyAction === "retry" ? "Sending…" : order.status === "failed" ? "Retry (best supplier)" : "Send (best supplier)"}
+                  </button>
+                  <button type="button" disabled={!!busyAction} onClick={() => handleRetry("datahub")}
+                    className="px-4 py-2 rounded-lg text-sm font-semibold bg-surface ring-1 ring-line disabled:opacity-50">
+                    {busyAction === "datahub" ? "Sending…" : "Via DataHub"}
+                  </button>
+                  <button type="button" disabled={!!busyAction} onClick={() => handleRetry("moolre")}
+                    className="px-4 py-2 rounded-lg text-sm font-semibold bg-surface ring-1 ring-line disabled:opacity-50">
+                    {busyAction === "moolre" ? "Sending…" : "Via Moolre"}
+                  </button>
+                </>
+              )}
+              {(order.status === "pending" || order.status === "failed") && !order.refunded && order.paystackRef && order.paidAt && (
+                <button type="button" disabled={!!busyAction} onClick={handleRefund}
+                  className="px-4 py-2 rounded-lg text-sm font-semibold text-red-600 dark:text-red-300 bg-red-500/10 ring-1 ring-red-500/30 disabled:opacity-50">
+                  {busyAction === "refund" ? "Refunding…" : "Refund customer"}
+                </button>
+              )}
+            </div>
+          </section>
+
           {/* Danger zone */}
+          {order.source === "admin" && order.status !== "pending" && order.status !== "processing" && (
           <section className="rounded-2xl ring-1 ring-red-500/30 bg-red-500/[0.04]">
             <header className="px-5 py-4 border-b border-red-500/20">
               <h2 className="text-base font-semibold text-red-600 dark:text-red-300">
                 Danger zone
               </h2>
               <p className="text-xs text-fg-muted mt-0.5">
-                Permanently remove this order.
+                Remove this manually-created order. Paid website orders are kept for your records.
               </p>
             </header>
             <div className="p-5">
@@ -379,6 +470,7 @@ export function OrderDetail() {
               )}
             </div>
           </section>
+          )}
         </div>
       </div>
     </div>
@@ -1078,5 +1170,14 @@ function TrashIcon() {
         strokeLinejoin="round"
       />
     </svg>
+  );
+}
+
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <dt className="text-fg-muted">{label}</dt>
+      <dd className="font-mono text-xs text-fg text-right break-all">{value}</dd>
+    </div>
   );
 }

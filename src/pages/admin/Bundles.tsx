@@ -1,10 +1,13 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   addBundle,
   deleteBundle,
+  fetchMoolreCatalogue,
+  repriceBundles,
+  type MoolreBundle,
+  type RepriceInput,
   getAllPlansForAdmin,
   parseSizeGB,
-  resetToDefaults,
   setBundleActive,
   updateBundle,
   type BundleInput,
@@ -20,20 +23,27 @@ import {
   calculateMargin,
   calculateProfit,
   calculateTotal,
+  FEE_PERCENT_LABEL,
   formatGHS,
   formatSignedGHS,
 } from "../../lib/pricing";
+import { CopyButton } from "../../components/admin/CopyButton";
 
 export function Bundles() {
   const [version, setVersion] = useState(0);
   const bump = () => setVersion((v) => v + 1);
+  const [showCatalogue, setShowCatalogue] = useState(false);
+
+  useEffect(() => {
+    window.addEventListener("storage", bump);
+    return () => window.removeEventListener("storage", bump);
+  }, []);
 
   const allBundles = useMemo(() => getAllPlansForAdmin(), [version]);
 
   const [filter, setFilter] = useState<NetworkFilter>("ALL");
   const [editing, setEditing] = useState<StoredBundle | null>(null);
   const [adding, setAdding] = useState(false);
-  const [confirmingReset, setConfirmingReset] = useState(false);
 
   const filtered = useMemo(() => {
     return filter === "ALL"
@@ -59,34 +69,32 @@ export function Bundles() {
 
   /* ----- Handlers ----- */
 
-  const handleAdd = (input: BundleInput) => {
-    addBundle(input);
-    setAdding(false);
-    bump();
+  const guard = async (fn: () => Promise<void>) => {
+    try {
+      await fn();
+      bump();
+      return true;
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "Couldn't save");
+      return false;
+    }
   };
 
-  const handleSaveEdit = (input: BundleInput) => {
+  const handleAdd = async (input: BundleInput) => {
+    if (await guard(() => addBundle(input))) setAdding(false);
+  };
+
+  const handleSaveEdit = async (input: BundleInput) => {
     if (!editing) return;
-    updateBundle(editing.id, input);
-    setEditing(null);
-    bump();
+    if (await guard(() => updateBundle(editing.id, input))) setEditing(null);
   };
 
-  const handleDelete = (id: string) => {
-    deleteBundle(id);
-    setEditing(null);
-    bump();
+  const handleDelete = async (id: string) => {
+    if (await guard(() => deleteBundle(id))) setEditing(null);
   };
 
   const handleToggle = (id: string, active: boolean) => {
-    setBundleActive(id, active);
-    bump();
-  };
-
-  const handleReset = () => {
-    resetToDefaults();
-    setConfirmingReset(false);
-    bump();
+    void guard(() => setBundleActive(id, active));
   };
 
   return (
@@ -115,33 +123,6 @@ export function Bundles() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {confirmingReset ? (
-            <>
-              <button
-                type="button"
-                onClick={handleReset}
-                className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-red-600 hover:bg-red-700 transition"
-              >
-                Yes, reset all
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmingReset(false)}
-                className="px-4 py-2 rounded-lg text-sm font-semibold text-fg bg-surface ring-1 ring-line hover:bg-surface-hover transition"
-              >
-                Cancel
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirmingReset(true)}
-              className="text-xs font-semibold text-fg-muted hover:text-fg transition inline-flex items-center gap-1.5"
-            >
-              <RevertIcon />
-              Reset to defaults
-            </button>
-          )}
           <button
             type="button"
             onClick={() => setAdding(true)}
@@ -171,6 +152,9 @@ export function Bundles() {
           />
         ))}
       </div>
+
+      <PricingTools onDone={bump} onOpenCatalogue={() => setShowCatalogue(true)} />
+      {showCatalogue && <MoolreCatalogue onClose={() => setShowCatalogue(false)} />}
 
       {/* Sections per network */}
       <div className="mt-7 space-y-6">
@@ -568,7 +552,7 @@ function BundleModal({
   mode: "add" | "edit";
   bundle?: StoredBundle;
   initialNetwork?: NetworkCode;
-  onSave: (input: BundleInput) => void;
+  onSave: (input: BundleInput) => void | Promise<void>;
   onDelete?: () => void;
   onClose: () => void;
 }) {
@@ -581,6 +565,14 @@ function BundleModal({
     bundle?.supplierPrice?.toString() ?? "",
   );
   const [priceStr, setPriceStr] = useState(bundle?.price.toString() ?? "");
+  const [dhNetwork, setDhNetwork] = useState(bundle?.datahubNetwork ?? "");
+  const [dhPlan, setDhPlan] = useState(bundle?.datahubPlan ?? "");
+  const [dhCost, setDhCost] = useState(bundle?.datahubCost?.toString() ?? "");
+  const [dhOn, setDhOn] = useState(bundle?.datahubEnabled ?? true);
+  const [mlPlan, setMlPlan] = useState(bundle?.moolrePlan ?? "");
+  const [mlCost, setMlCost] = useState(bundle?.moolreCost?.toString() ?? "");
+  const [mlOn, setMlOn] = useState(bundle?.moolreEnabled ?? true);
+  const money = (v: string) => (v.trim() === "" || isNaN(parseFloat(v)) ? null : parseFloat(v));
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const parsedSupplier = parseFloat(supplierStr);
@@ -628,6 +620,13 @@ function BundleModal({
       validity: validity.trim(),
       supplierPrice: parsedSupplier,
       price: parsedPrice,
+      datahubNetwork: dhNetwork.trim(),
+      datahubPlan: dhPlan.trim(),
+      datahubCost: money(dhCost),
+      datahubEnabled: dhOn,
+      moolrePlan: mlPlan.trim(),
+      moolreCost: money(mlCost),
+      moolreEnabled: mlOn,
     });
   };
 
@@ -725,8 +724,8 @@ function BundleModal({
 
           {/* Supplier price */}
           <Field
-            label="Supplier price (your cost)"
-            hint="What you pay your wholesaler. Never shown to customers."
+            label="Base cost (for profit reports)"
+            hint="Your usual cost. Each order records the actual cost of the supplier that delivered it."
             error={supplierStr ? errors.supplier : null}
           >
             <PriceInput
@@ -738,7 +737,7 @@ function BundleModal({
 
           {/* Selling price */}
           <Field
-            label="Selling price (before 3% fee)"
+            label={`Selling price (before ${FEE_PERCENT_LABEL} fee)`}
             hint="What the customer is charged before the transaction fee."
             error={priceStr ? errors.price : null}
           >
@@ -749,13 +748,46 @@ function BundleModal({
             />
           </Field>
 
+          {/* Supplier API codes */}
+          <div className="rounded-xl ring-1 ring-line p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="text-sm font-semibold text-fg">DataHub GH</div>
+              <label className="inline-flex items-center gap-2 text-xs text-fg-muted">
+                <input type="checkbox" checked={dhOn} onChange={(e) => setDhOn(e.target.checked)} /> Can sell
+              </label>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <input value={dhNetwork} onChange={(e) => setDhNetwork(e.target.value)} placeholder={network === "MTN" ? "YELLO" : network === "AT" ? "AT_PREMIUM" : "TELECEL"}
+                className="col-span-1 rounded-lg bg-surface ring-1 ring-line px-3 py-2 text-sm font-mono text-fg placeholder:text-fg-subtle focus:outline-none" aria-label="DataHub network key" />
+              <input value={dhPlan} onChange={(e) => setDhPlan(e.target.value)} placeholder={sizeGB ? `${sizeGB}` : "GB"}
+                className="rounded-lg bg-surface ring-1 ring-line px-3 py-2 text-sm font-mono text-fg placeholder:text-fg-subtle focus:outline-none" aria-label="DataHub capacity (GB)" />
+              <input value={dhCost} onChange={(e) => setDhCost(e.target.value)} inputMode="decimal" placeholder="cost GHS"
+                className="rounded-lg bg-surface ring-1 ring-line px-3 py-2 text-sm text-fg placeholder:text-fg-subtle focus:outline-none" aria-label="DataHub cost" />
+            </div>
+            <p className="text-[11px] text-fg-subtle">Network key · capacity in GB · your cost. Keys: YELLO (MTN), mtn_xpress, TELECEL, AT_PREMIUM (iShare), AT_BIGTIME.</p>
+
+            <div className="flex items-center justify-between pt-2 border-t border-line">
+              <div className="text-sm font-semibold text-fg">Moolre</div>
+              <label className="inline-flex items-center gap-2 text-xs text-fg-muted">
+                <input type="checkbox" checked={mlOn} onChange={(e) => setMlOn(e.target.checked)} /> Can sell
+              </label>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <input value={mlPlan} onChange={(e) => setMlPlan(e.target.value)} placeholder="bundle id"
+                className="col-span-2 rounded-lg bg-surface ring-1 ring-line px-3 py-2 text-sm font-mono text-fg placeholder:text-fg-subtle focus:outline-none" aria-label="Moolre bundle id" />
+              <input value={mlCost} onChange={(e) => setMlCost(e.target.value)} inputMode="decimal" placeholder="cost GHS"
+                className="rounded-lg bg-surface ring-1 ring-line px-3 py-2 text-sm text-fg placeholder:text-fg-subtle focus:outline-none" aria-label="Moolre cost" />
+            </div>
+            <p className="text-[11px] text-fg-subtle">Bundle id from “Moolre catalogue” on this page. Leave blank if Moolre shouldn't sell it.</p>
+          </div>
+
           {/* Live preview */}
           <div className="rounded-xl bg-summary ring-1 ring-line p-4 space-y-2 text-sm">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-fg-subtle">
               Customer side
             </div>
             <Row label="Selling price" value={canSubmit ? formatGHS(parsedPrice) : "—"} />
-            <Row label="Service fee (3%)" value={canSubmit ? formatGHS(fee) : "—"} subtle />
+            <Row label={`Service fee (${FEE_PERCENT_LABEL})`} value={canSubmit ? formatGHS(fee) : "—"} subtle />
             <div className="border-t border-line my-1" />
             <Row label="Customer pays" value={canSubmit ? formatGHS(total) : "—"} bold />
 
@@ -1003,20 +1035,6 @@ function CloseIcon() {
   );
 }
 
-function RevertIcon() {
-  return (
-    <svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden>
-      <path
-        d="M2 7a5 5 0 1 0 1.5-3.5L2 5M2 2v3h3"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 function BundlesIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden>
@@ -1025,5 +1043,140 @@ function BundlesIcon() {
       <rect x="2.5" y="10.5" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
       <rect x="10.5" y="10.5" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
     </svg>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Bulk pricing + Moolre catalogue                                            */
+/* -------------------------------------------------------------------------- */
+
+function PricingTools({ onDone, onOpenCatalogue }: { onDone: () => void; onOpenCatalogue: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState<RepriceInput>({ network: "ALL", markup: 25, markupType: "percent", basis: "cheapest", roundTo: 0.5 });
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const set = <K extends keyof RepriceInput>(k: K, v: RepriceInput[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const field = "rounded-lg bg-surface ring-1 ring-line px-3 py-2 text-sm text-fg focus:outline-none";
+
+  const apply = async () => {
+    const who = form.network === "ALL" ? "every bundle" : `all ${form.network} bundles`;
+    const how = form.markupType === "percent" ? `${form.markup}%` : formatGHS(form.markup);
+    if (!window.confirm(`Set selling price of ${who} to cost + ${how}?`)) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const n = await repriceBundles(form);
+      setMsg(`${n} price${n === 1 ? "" : "s"} updated.`);
+      onDone();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Failed");
+    }
+    setBusy(false);
+  };
+
+  return (
+    <section className="mt-7 card-shadow rounded-2xl bg-card ring-1 ring-line">
+      <div className="px-5 py-4 flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <div className="text-sm font-semibold text-fg">Pricing tools</div>
+          <div className="text-xs text-fg-muted">Set prices in bulk from your supplier costs.</div>
+        </div>
+        <div className="flex gap-2">
+          <button type="button" onClick={onOpenCatalogue} className="px-3 py-2 rounded-lg text-xs font-semibold bg-surface ring-1 ring-line hover:bg-surface-hover">
+            Moolre catalogue
+          </button>
+          <button type="button" onClick={() => setOpen((v) => !v)} className="px-3 py-2 rounded-lg text-xs font-semibold bg-surface ring-1 ring-line hover:bg-surface-hover">
+            {open ? "Close" : "Bulk markup"}
+          </button>
+        </div>
+      </div>
+      {open && (
+        <div className="px-5 pb-5 grid sm:grid-cols-5 gap-2 items-end">
+          <label className="text-xs text-fg-muted space-y-1">
+            <span>Network</span>
+            <select className={field + " w-full"} value={form.network} onChange={(e) => set("network", e.target.value as RepriceInput["network"])}>
+              <option value="ALL">All</option>
+              {NETWORKS.map((n) => <option key={n.code} value={n.code}>{n.name}</option>)}
+            </select>
+          </label>
+          <label className="text-xs text-fg-muted space-y-1">
+            <span>Cost to use</span>
+            <select className={field + " w-full"} value={form.basis} onChange={(e) => set("basis", e.target.value as RepriceInput["basis"])}>
+              <option value="cheapest">Cheapest supplier</option>
+              <option value="base">Base cost</option>
+            </select>
+          </label>
+          <label className="text-xs text-fg-muted space-y-1">
+            <span>Markup</span>
+            <div className="flex gap-1">
+              <input className={field + " w-full"} inputMode="decimal" value={form.markup} onChange={(e) => set("markup", Number(e.target.value) || 0)} />
+              <select className={field} value={form.markupType} onChange={(e) => set("markupType", e.target.value as RepriceInput["markupType"])}>
+                <option value="percent">%</option>
+                <option value="fixed">GHS</option>
+              </select>
+            </div>
+          </label>
+          <label className="text-xs text-fg-muted space-y-1">
+            <span>Round up to</span>
+            <select className={field + " w-full"} value={form.roundTo} onChange={(e) => set("roundTo", Number(e.target.value) as RepriceInput["roundTo"])}>
+              <option value={0}>No rounding</option>
+              <option value={0.1}>0.10</option>
+              <option value={0.5}>0.50</option>
+              <option value={1}>1.00</option>
+            </select>
+          </label>
+          <button type="button" disabled={busy} onClick={apply}
+            className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-brand-blue to-brand-green disabled:opacity-50">
+            {busy ? "Applying…" : "Apply"}
+          </button>
+          {msg && <p className="sm:col-span-5 text-xs text-fg-muted">{msg}</p>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function MoolreCatalogue({ onClose }: { onClose: () => void }) {
+  const [items, setItems] = useState<MoolreBundle[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    fetchMoolreCatalogue().then(setItems).catch((e) => setError(e instanceof Error ? e.message : "Failed"));
+  }, []);
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onClose} role="dialog" aria-modal="true">
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+      <div className="relative w-full max-w-2xl rounded-2xl bg-card ring-1 ring-line max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <header className="px-6 py-4 border-b border-line flex items-center justify-between sticky top-0 bg-card">
+          <div>
+            <h2 className="text-base font-semibold text-fg">Moolre catalogue</h2>
+            <p className="text-xs text-fg-muted">Copy a bundle id into a bundle's Moolre field. Prices are your Moolre cost.</p>
+          </div>
+          <button type="button" onClick={onClose} className="text-sm text-fg-muted">Close</button>
+        </header>
+        <div className="p-4 text-sm">
+          {error && <p className="text-red-600 dark:text-red-300">{error}</p>}
+          {!items && !error && <p className="text-fg-muted">Loading…</p>}
+          {items && items.length === 0 && <p className="text-fg-muted">No bundles returned.</p>}
+          {items && items.length > 0 && (
+            <table className="w-full text-left">
+              <thead className="text-xs text-fg-subtle">
+                <tr><th className="py-1">Net</th><th>Data</th><th>Validity</th><th>Cost</th><th>Bundle id</th></tr>
+              </thead>
+              <tbody>
+                {items.map((b) => (
+                  <tr key={b.network + b.bundle} className="border-t border-line">
+                    <td className="py-1.5">{b.network}</td>
+                    <td>{b.data}</td>
+                    <td className="text-fg-muted">{b.validity}</td>
+                    <td>{formatGHS(b.price)}</td>
+                    <td className="font-mono text-xs"><span className="mr-1">{b.bundle}</span><CopyButton value={b.bundle} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

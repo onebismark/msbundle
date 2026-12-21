@@ -12,8 +12,6 @@ import {
 } from "../../lib/bundles";
 import { NETWORKS, getNetwork, type NetworkCode } from "../../lib/networks";
 import {
-  calculateFee,
-  calculateTotal,
   formatGHS,
   formatSignedGHS,
   calculateProfit,
@@ -25,7 +23,7 @@ const INITIAL_STATUSES: { value: ManualStatus; label: string; description: strin
   {
     value: "pending",
     label: "Pending",
-    description: "Just received — start fulfilling soon",
+    description: "Paid to you directly — send it via the supplier API now",
   },
   {
     value: "processing",
@@ -69,28 +67,35 @@ export function CreateOrderModal({
   const phoneValid = isValidGhanaPhone(phone);
   const canSubmit = !!selected && phoneValid;
 
-  const fee = selected ? calculateFee(selected.price) : 0;
-  const total = selected ? calculateTotal(selected.price) : 0;
+  // Manual orders carry no online-payment fee.
+  const fee = 0;
+  const total = selected ? selected.price : 0;
   const profit = selected
     ? calculateProfit(selected.supplierPrice, selected.price)
     : 0;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selected || !phoneValid) return;
-    const created = createOrderManually({
-      network: selected.network,
-      planSize: selected.size,
-      validity: selected.validity,
-      basePrice: selected.price,
-      supplierPrice: selected.supplierPrice,
-      fee,
-      total,
-      phone: formatPhone(phone),
-      status,
-      adminNote: note || "Created manually by admin",
-    });
-    onCreated(created);
+    if (!selected || !phoneValid || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const created = await createOrderManually({
+        bundleId: selected.id,
+        phone: formatPhone(phone),
+        status,
+        adminNote: note || "Created manually by admin",
+        // "Pending" manual orders go straight to the supplier API.
+        autoSend: status === "pending",
+      });
+      onCreated(created);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't create order");
+      setSaving(false);
+    }
   };
 
   return (
@@ -191,7 +196,7 @@ export function CreateOrderModal({
                         {b.validity}
                       </div>
                       <div className="mt-2 text-xs font-semibold text-brand-green-700 dark:text-brand-green tabular-nums">
-                        {formatGHS(calculateTotal(b.price))}
+                        {formatGHS(b.price)}
                       </div>
                     </button>
                   );
@@ -291,7 +296,7 @@ export function CreateOrderModal({
                 label={`${getNetwork(network).name} · ${selected.size}`}
                 value={formatGHS(selected.price)}
               />
-              <Row label="Service fee (3%)" value={formatGHS(fee)} subtle />
+              <Row label="Service fee" value={formatGHS(fee)} subtle />
               <div className="border-t border-line my-1" />
               <Row label="Customer pays" value={formatGHS(total)} bold />
               <div className="pt-2 mt-2 border-t border-line">
@@ -313,14 +318,20 @@ export function CreateOrderModal({
             </div>
           )}
 
+          {error && (
+            <div className="rounded-lg bg-red-500/10 ring-1 ring-red-500/30 px-3.5 py-2.5 text-sm text-red-600 dark:text-red-300">
+              {error}
+            </div>
+          )}
+
           {/* Actions */}
           <div className="flex gap-2 pt-1">
             <button
               type="submit"
-              disabled={!canSubmit}
+              disabled={!canSubmit || saving}
               className="flex-1 py-3 rounded-xl font-semibold text-white bg-gradient-to-r from-brand-blue to-brand-green hover:brightness-110 disabled:from-surface-hover disabled:to-surface-hover disabled:text-fg-subtle disabled:cursor-not-allowed transition shadow-[0_8px_24px_-8px_rgba(30,215,96,0.4)] disabled:shadow-none"
             >
-              Create order
+              {saving ? "Creating…" : "Create order"}
             </button>
             <button
               type="button"

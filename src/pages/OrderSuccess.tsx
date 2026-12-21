@@ -1,36 +1,55 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { findOrder, formatPhoneDisplay, type Order, type OrderStatus } from "../lib/orders";
+import { fetchPublicOrder, formatPhoneDisplay, type Order, type OrderStatus } from "../lib/orders";
 import { getNetwork } from "../lib/networks";
 import { FEE_PERCENT_LABEL, formatGHS } from "../lib/pricing";
 import { CONTACT, waMeLink } from "../lib/contact";
 
 export function OrderSuccess() {
   const { id } = useParams<{ id: string }>();
-  const [order, setOrder] = useState<Order | undefined>(() =>
-    id ? findOrder(id) : undefined,
-  );
+  const [order, setOrder] = useState<Order | undefined>(undefined);
+  const [state, setState] = useState<"loading" | "ready" | "missing" | "error">("loading");
 
-  // Re-read on focus / storage change so customer sees admin status updates live
+  // Poll the server: confirms the Paystack payment, then follows delivery.
   useEffect(() => {
     if (!id) return;
-    const refresh = () => {
-      const o = findOrder(id);
-      if (o) setOrder(o);
+    let alive = true;
+    let timer = 0;
+    let tries = 0;
+    const refresh = async () => {
+      try {
+        const o = await fetchPublicOrder(id);
+        if (!alive) return;
+        if (o) {
+          setOrder(o);
+          setState("ready");
+        } else setState("missing");
+        const done = o && (o.status === "completed" || o.status === "failed");
+        tries++;
+        if (!done) timer = window.setTimeout(refresh, tries < 12 ? 4000 : 15000);
+      } catch {
+        if (alive) {
+          setState((s) => (s === "ready" ? s : "error"));
+          timer = window.setTimeout(refresh, 8000);
+        }
+      }
     };
     refresh();
-    const i = window.setInterval(refresh, 5000);
-    window.addEventListener("storage", refresh);
-    window.addEventListener("focus", refresh);
     return () => {
-      window.clearInterval(i);
-      window.removeEventListener("storage", refresh);
-      window.removeEventListener("focus", refresh);
+      alive = false;
+      window.clearTimeout(timer);
     };
   }, [id]);
 
   if (!id) return null;
+  if (state === "loading") {
+    return <div className="max-w-2xl mx-auto px-4 pt-24 pb-24 text-center text-fg-muted">Checking your order…</div>;
+  }
+  if (state === "error" && !order) {
+    return <div className="max-w-2xl mx-auto px-4 pt-24 pb-24 text-center text-fg-muted">Couldn't reach the server. Retrying…</div>;
+  }
   if (!order) return <NotFound id={id} />;
+  if (order.paid === false) return <AwaitingPayment id={order.id} />;
 
   const net = getNetwork(order.network);
 
@@ -397,3 +416,24 @@ function ClipboardIcon() {
   );
 }
 
+
+function AwaitingPayment({ id }: { id: string }) {
+  return (
+    <div className="max-w-xl mx-auto px-4 sm:px-6 pt-16 pb-24 text-center">
+      <div className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-600 dark:text-amber-300">
+        Waiting for payment
+      </div>
+      <h1 className="mt-4 text-3xl font-bold text-fg tracking-tight">Confirming your payment…</h1>
+      <p className="mt-3 text-fg-muted leading-relaxed">
+        If you approved the Mobile Money prompt, this page updates by itself in a few seconds.
+        Order <span className="font-mono text-fg">{id}</span>.
+      </p>
+      <p className="mt-3 text-sm text-fg-subtle">
+        Didn't finish paying? Go back to the bundles and try again — you won't be charged twice.
+      </p>
+      <Link to="/" className="mt-6 inline-flex px-5 py-2.5 rounded-xl bg-surface ring-1 ring-line text-sm font-semibold text-fg">
+        Back to bundles
+      </Link>
+    </div>
+  );
+}

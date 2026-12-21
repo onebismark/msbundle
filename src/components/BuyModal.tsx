@@ -1,24 +1,14 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { getNetwork, type Plan } from "../lib/networks";
-import {
-  formatPhone,
-  generateOrderId,
-  isValidGhanaPhone,
-  saveOrder,
-} from "../lib/orders";
+import { guessNetwork, isValidGhanaPhone } from "../lib/orders";
 import {
   calculateFee,
   calculateTotal,
   formatGHS,
   FEE_PERCENT_LABEL,
 } from "../lib/pricing";
-import {
-  isPaystackConfigured,
-  isPaystackTestMode,
-  pseudoEmailFromPhone,
-  startPaystackPayment,
-} from "../lib/paystack";
+import { goToPaystack, startCheckout } from "../lib/paystack";
+import { getStoreInfo } from "../lib/bundles";
 
 export function BuyModal({
   plan,
@@ -28,17 +18,20 @@ export function BuyModal({
   onClose: () => void;
 }) {
   const [phone, setPhone] = useState("");
+  const [confirmPhone, setConfirmPhone] = useState("");
   const [mounted, setMounted] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const navigate = useNavigate();
 
   const phoneValid = isValidGhanaPhone(phone);
+  const digits = (v: string) => v.replace(/\D/g, "");
+  const confirmed = phoneValid && digits(confirmPhone) === digits(phone);
   const network = getNetwork(plan.network);
   const fee = calculateFee(plan.price);
   const total = calculateTotal(plan.price);
-  const paystackOn = isPaystackConfigured();
-  const testMode = isPaystackTestMode();
+  const guessed = phoneValid ? guessNetwork(phone) : null;
+  const networkMismatch = !!guessed && guessed !== plan.network;
+  const store = getStoreInfo();
 
   useEffect(() => {
     setMounted(true);
@@ -56,72 +49,16 @@ export function BuyModal({
     };
   }, [onClose, processing]);
 
-  const completeOrder = (paystackRef?: string) => {
-    const orderId = paystackRef ?? generateOrderId();
-    const order = {
-      id: orderId,
-      network: plan.network,
-      planSize: plan.size,
-      validity: plan.validity,
-      basePrice: plan.price,
-      supplierPrice: plan.supplierPrice,
-      fee,
-      total,
-      phone: formatPhone(phone),
-      status: "pending" as const,
-      createdAt: new Date().toISOString(),
-      paystackRef,
-      paidAt: paystackRef ? new Date().toISOString() : undefined,
-    };
-    saveOrder(order);
-    navigate(`/order/${order.id}`);
-  };
-
-  const handlePay = () => {
-    if (!phoneValid || processing) return;
+  const handlePay = async () => {
+    if (!confirmed || processing) return;
     setError(null);
-
-    // Test mode (no Paystack key configured) — save order directly
-    if (!paystackOn) {
-      completeOrder();
-      return;
-    }
-
-    // Real Paystack flow — open the popup
     setProcessing(true);
-    const orderId = generateOrderId();
-    const opened = startPaystackPayment({
-      amount: total,
-      reference: orderId,
-      email: pseudoEmailFromPhone(phone),
-      metadata: {
-        orderId,
-        network: plan.network,
-        bundle: `${network.name} ${plan.size}`,
-        phone: formatPhone(phone),
-      },
-      onSuccess: (tx) => {
-        setProcessing(false);
-        completeOrder(tx.reference);
-      },
-      onCancel: () => {
-        setProcessing(false);
-      },
-      onError: (e) => {
-        setProcessing(false);
-        setError(
-          e instanceof Error
-            ? e.message
-            : "Payment failed. Please try again or contact support.",
-        );
-      },
-    });
-
-    if (!opened) {
+    try {
+      const res = await startCheckout({ bundleId: plan.id, phone });
+      goToPaystack(res); // leaves the page; Paystack brings the customer back to /order/:id
+    } catch (e) {
       setProcessing(false);
-      setError(
-        "Couldn't start payment. Paystack hasn't loaded yet — refresh and try again.",
-      );
+      setError(e instanceof Error ? e.message : "Couldn't start payment. Please try again.");
     }
   };
 
@@ -168,16 +105,6 @@ export function BuyModal({
               <span className="text-[10px] font-bold tracking-[0.14em] uppercase text-fg-subtle">
                 Checkout
               </span>
-              {paystackOn && testMode && (
-                <span className="inline-flex items-center gap-1 text-[9px] font-bold tracking-[0.14em] uppercase px-1.5 py-1 rounded-md bg-amber-500/12 text-amber-700 dark:text-amber-300 ring-1 ring-amber-500/30">
-                  Test mode
-                </span>
-              )}
-              {!paystackOn && (
-                <span className="inline-flex items-center gap-1 text-[9px] font-bold tracking-[0.14em] uppercase px-1.5 py-1 rounded-md bg-amber-500/12 text-amber-700 dark:text-amber-300 ring-1 ring-amber-500/30">
-                  No charge
-                </span>
-              )}
             </div>
             <div className="mt-4 flex items-baseline gap-3 flex-wrap">
               <div className="text-4xl font-bold text-fg tabular-nums tracking-tight">
@@ -236,6 +163,31 @@ export function BuyModal({
                 Enter a valid Ghana number (10 digits, starts with 0).
               </p>
             )}
+            {networkMismatch && (
+              <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-300">
+                Heads up: {phone.slice(0, 3)} is usually a {getNetwork(guessed!).name} number, but this is a {network.name} bundle. Only continue if the number was ported to {network.name}.
+              </p>
+            )}
+            {phoneValid && (
+              <input
+                type="tel"
+                inputMode="numeric"
+                placeholder="Type the number again to confirm"
+                value={confirmPhone}
+                onChange={(e) => {
+                  setConfirmPhone(e.target.value);
+                  setError(null);
+                }}
+                disabled={processing}
+                className="mt-2 w-full rounded-xl bg-surface ring-1 ring-line px-4 py-3 text-base text-fg placeholder:text-fg-subtle focus:outline-none focus:ring-brand-blue disabled:opacity-60"
+              />
+            )}
+            {phoneValid && confirmPhone && !confirmed && (
+              <p className="mt-1.5 text-xs text-red-500 dark:text-red-400">The two numbers don't match.</p>
+            )}
+            <p className="mt-2 text-[11px] text-fg-subtle">
+              Data sent to a wrong number can't be reversed, so please double-check.
+            </p>
           </div>
 
           <div className="rounded-2xl bg-summary ring-1 ring-line p-4 space-y-2.5 text-sm">
@@ -261,21 +213,15 @@ export function BuyModal({
           <button
             type="button"
             onClick={handlePay}
-            disabled={!phoneValid || processing}
+            disabled={!confirmed || processing || !store.open}
             className="w-full py-4 rounded-2xl font-bold text-white text-base bg-gradient-to-r from-brand-blue to-brand-green hover:brightness-110 active:brightness-95 disabled:from-surface-hover disabled:to-surface-hover disabled:text-fg-subtle disabled:cursor-not-allowed transition shadow-[0_14px_40px_-10px_rgba(30,215,96,0.45)] disabled:shadow-none"
           >
-            {processing
-              ? "Waiting for Paystack…"
-              : paystackOn
-                ? `Pay ${formatGHS(total)} with Paystack`
-                : `Pay ${formatGHS(total)} (test mode)`}
+            {!store.open ? "Checkout paused" : processing ? "Opening secure checkout…" : `Pay ${formatGHS(total)}`}
           </button>
 
           <div className="flex items-center justify-center gap-2 text-xs text-fg-subtle">
             <LockIcon />
-            {paystackOn
-              ? "Paystack secured · MoMo · Visa · Mastercard · Bank"
-              : "No real charge — Paystack key not configured"}
+            Secured by Paystack · MoMo · Visa · Mastercard · Bank
           </div>
         </div>
       </div>
