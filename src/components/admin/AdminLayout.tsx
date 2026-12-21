@@ -71,7 +71,7 @@ export function AdminLayout() {
 
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Mobile header */}
-        <header className="lg:hidden sticky top-0 z-20 flex items-center justify-between gap-3 px-4 h-14 bg-header backdrop-blur-xl border-b border-line">
+        <header className="lg:hidden sticky top-0 z-20 flex items-center justify-between gap-3 px-4 h-14 bg-header border-b border-line">
           <button
             type="button"
             onClick={() => setMenuOpen(true)}

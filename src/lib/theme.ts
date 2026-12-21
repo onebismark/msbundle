@@ -25,7 +25,7 @@ export function applyTheme(theme: Theme): void {
   // Update the mobile address-bar color
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute("content", theme === "dark" ? "#050816" : "#f6f8fc");
+    meta.setAttribute("content", theme === "dark" ? "#070b1c" : "#ffffff");
   }
 }
 

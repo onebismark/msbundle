@@ -35,8 +35,8 @@ export function AdminLogin() {
     <div className="relative min-h-screen flex items-center justify-center px-4 py-12 bg-page">
       {/* Background glow */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -top-32 left-1/2 -translate-x-1/2 h-[480px] w-[480px] rounded-full bg-brand-blue/20 blur-[160px]" />
-        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 h-[300px] w-[300px] rounded-full bg-brand-green/15 blur-[140px]" />
+        <div className="absolute -top-32 left-1/2 -translate-x-1/2 h-[480px] w-[480px] rounded-full bg-brand-blue/20 hidden" />
+        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 h-[300px] w-[300px] rounded-full bg-brand-green/15 hidden" />
       </div>
 
       <div className="relative w-full max-w-sm">

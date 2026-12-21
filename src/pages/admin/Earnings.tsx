@@ -109,7 +109,7 @@ export function Earnings() {
 
       {/* Hero profit card */}
       <section className="mt-6 card-shadow rounded-2xl bg-card ring-1 ring-line p-6 overflow-hidden relative">
-        <div className="pointer-events-none absolute -top-32 -right-20 h-[280px] w-[280px] rounded-full bg-brand-green/15 blur-[120px]" />
+        <div className="pointer-events-none absolute -top-32 -right-20 h-[280px] w-[280px] rounded-full bg-brand-green/15 hidden" />
         <div className="relative">
           <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">
             Profit · {PERIODS.find((p) => p.value === period)?.label}

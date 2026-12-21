@@ -5,6 +5,7 @@
 import { adminCall, ApiError, getToken, notifyDataChanged, setToken } from "./api";
 import { setBundlesCache, type StoredBundle } from "./bundles";
 import { setFeeRate } from "./pricing";
+import { setSite, type SiteConfig } from "./site";
 import { setAdminOrders, type Order } from "./orders";
 
 export type SupplierName = string;
@@ -67,6 +68,7 @@ type SettingsBlock = {
   routing: RoutingSettings;
   health: SupplierHealth[];
   providers: ProviderInfo[];
+  site: SiteConfig;
 };
 
 export type AdminInfo = SettingsBlock & {
@@ -116,6 +118,7 @@ export function logout(): void {
 export async function loadAdminInfo(): Promise<AdminInfo> {
   info = await adminCall<AdminInfo>("me");
   setFeeRate(info.pricing.feeRate);
+  if (info.site) setSite(info.site);
   notifyDataChanged();
   return info;
 }
@@ -155,7 +158,8 @@ export async function changePassword(oldPassword: string, newPassword: string): 
 export const PASSWORD_RULES = { minLength: 8 };
 
 function applySettings(b: SettingsBlock) {
-  if (info) info = { ...info, store: b.store, pricing: b.pricing, routing: b.routing, health: b.health, providers: b.providers };
+  if (info) info = { ...info, store: b.store, pricing: b.pricing, routing: b.routing, health: b.health, providers: b.providers, site: b.site };
+  if (b.site) setSite(b.site);
   setFeeRate(b.pricing.feeRate);
 }
 
@@ -208,4 +212,18 @@ export async function testProvider(id: string): Promise<{ ok: boolean; message: 
 export async function connectPaystackWebhook(): Promise<{ ok: boolean; message: string; endpoints?: { name: string; url: string }[] }> {
   const res = await adminCall<{ result: { ok: boolean; message: string; endpoints?: { name: string; url: string }[] } }>("paystack.webhook");
   return res.result;
+}
+
+export async function saveSite(site: SiteConfig): Promise<SiteConfig> {
+  const res = await adminCall<SettingsBlock>("site.save", { site });
+  applySettings(res);
+  notifyDataChanged();
+  return res.site;
+}
+
+export async function resetSite(): Promise<SiteConfig> {
+  const res = await adminCall<SettingsBlock>("site.reset");
+  applySettings(res);
+  notifyDataChanged();
+  return res.site;
 }

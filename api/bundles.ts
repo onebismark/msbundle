@@ -1,6 +1,6 @@
 import { db } from "./_lib/db.js";
 import { handle, json } from "./_lib/http.js";
-import { pricingSettings, storeSettings } from "./_lib/config.js";
+import { pricingSettings, siteSettings, storeSettings } from "./_lib/config.js";
 
 export const GET = handle(async () => {
   const { data, error } = await db()
@@ -11,11 +11,12 @@ export const GET = handle(async () => {
     .order("sort")
     .order("size_gb");
   if (error) throw error;
-  const [store, pricing] = await Promise.all([storeSettings(), pricingSettings()]);
+  const [store, pricing, site] = await Promise.all([storeSettings(), pricingSettings(), siteSettings()]);
   return json(
     {
       ok: true,
       store,
+      site,
       feeRate: pricing.feeRate,
       bundles: (data ?? []).map((b) => ({
         id: b.id,

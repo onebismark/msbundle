@@ -1,6 +1,7 @@
 import type { NetworkCode, Plan } from "./networks";
 import { adminCall, apiGet, notifyDataChanged } from "./api";
 import { setFeeRate } from "./pricing";
+import { setSite, type SiteConfig } from "./site";
 
 export type StoreInfo = { open: boolean; closedMessage: string; announcement: string };
 let store: StoreInfo = { open: true, closedMessage: "", announcement: "" };
@@ -69,9 +70,11 @@ export async function loadPublicBundles(): Promise<void> {
     const res = await apiGet<{
       bundles: Omit<StoredBundle, "active" | "isDefault" | "supplierPrice">[];
       store: StoreInfo;
+      site?: SiteConfig;
       feeRate: number;
     }>("/api/bundles");
     store = res.store;
+    if (res.site) setSite(res.site);
     setFeeRate(res.feeRate);
     cache = res.bundles.map((b) => ({ ...b, supplierPrice: 0, active: true, isDefault: false }));
     status = "ready";

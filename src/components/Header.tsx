@@ -1,78 +1,64 @@
-import { NavLink } from "react-router-dom";
+import { useState } from "react";
+import { Link, NavLink } from "react-router-dom";
 import { ThemeToggle } from "./ThemeToggle";
+import { useSite } from "../lib/site";
 
-const NAV = [
-  { to: "/", label: "Buy Data", end: true },
-  { to: "/track", label: "Track Order" },
-  { to: "/help", label: "Help" },
-];
+/** Internal links use the router (instant), anything else is a normal link. */
+export function SmartLink({ to, className, children, onClick }: { to: string; className?: string; children: React.ReactNode; onClick?: () => void }) {
+  if (to.startsWith("/")) {
+    return (
+      <NavLink to={to} end={to === "/"} onClick={onClick}
+        className={({ isActive }) => `${className ?? ""} ${isActive ? "is-active" : ""}`}>
+        {children}
+      </NavLink>
+    );
+  }
+  return <a href={to} className={className} target="_blank" rel="noopener noreferrer" onClick={onClick}>{children}</a>;
+}
 
 export function Header() {
+  const site = useSite();
+  const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-30 backdrop-blur-xl bg-header border-b border-line">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
-        <NavLink to="/" className="flex items-center gap-2.5 shrink-0">
-          <img
-            src="/ms-icon-96.png"
-            alt=""
-            aria-hidden="true"
-            className="h-9 w-9 rounded-lg shadow-[0_0_18px_rgba(30,91,255,0.35)]"
-          />
-          <span className="font-bold text-fg text-lg tracking-tight">
-            MS Bundle
-          </span>
-        </NavLink>
+    <header className="sticky top-0 z-30 bg-header border-b border-line">
+      <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
+        <Link to="/" className="flex items-center gap-2 min-w-0" onClick={() => setOpen(false)}>
+          {site.brand.logoUrl && (
+            <img src={site.brand.logoUrl} alt="" width={32} height={32} className="h-8 w-8 rounded-lg object-cover" />
+          )}
+          <span className="font-bold text-fg truncate">{site.brand.name}</span>
+        </Link>
 
-        <nav className="hidden sm:flex items-center gap-1 rounded-full bg-surface ring-1 ring-line p-1">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                `px-4 py-1.5 text-sm font-medium rounded-full transition ${
-                  isActive
-                    ? "bg-fg text-page shadow-sm"
-                    : "text-fg-muted hover:text-fg"
-                }`
-              }
-            >
-              {item.label}
-            </NavLink>
+        <nav className="hidden sm:flex items-center gap-1">
+          {site.nav.map((n) => (
+            <SmartLink key={n.url + n.label} to={n.url}
+              className="px-3 py-1.5 rounded-lg text-sm font-medium text-fg-muted hover:text-fg hover:bg-surface [&.is-active]:text-fg [&.is-active]:bg-surface">
+              {n.label}
+            </SmartLink>
           ))}
         </nav>
 
-        <div className="flex items-center gap-2">
-          <ThemeToggle />
-          <NavLink
-            to="/"
-            end
-            className="hidden sm:inline-flex items-center text-sm font-semibold px-4 py-2 rounded-full text-white bg-gradient-to-r from-brand-blue to-brand-green hover:brightness-110 shadow-[0_0_24px_rgba(30,215,96,0.30)]"
-          >
-            Buy now
-          </NavLink>
+        <div className="flex items-center gap-1">
+          {site.theme.showToggle && <ThemeToggle />}
+          <button type="button" aria-label="Menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}
+            className="sm:hidden grid place-items-center h-9 w-9 rounded-lg text-fg hover:bg-surface">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
+              <path d={open ? "M4 4l10 10M14 4 4 14" : "M2 5h14M2 9h14M2 13h14"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            </svg>
+          </button>
         </div>
       </div>
 
-      {/* Mobile nav */}
-      <nav className="sm:hidden flex items-center gap-1 px-3 pb-2.5 -mt-1 overflow-x-auto">
-        {NAV.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            className={({ isActive }) =>
-              `px-3.5 py-1.5 text-sm font-medium rounded-full whitespace-nowrap transition ${
-                isActive
-                  ? "bg-fg text-page"
-                  : "text-fg-muted bg-surface ring-1 ring-line"
-              }`
-            }
-          >
-            {item.label}
-          </NavLink>
-        ))}
-      </nav>
+      {open && (
+        <nav className="sm:hidden border-t border-line px-2 py-2 bg-header">
+          {site.nav.map((n) => (
+            <SmartLink key={n.url + n.label} to={n.url} onClick={() => setOpen(false)}
+              className="block px-3 py-2.5 rounded-lg text-[15px] font-medium text-fg-muted [&.is-active]:text-fg [&.is-active]:bg-surface">
+              {n.label}
+            </SmartLink>
+          ))}
+        </nav>
+      )}
     </header>
   );
 }

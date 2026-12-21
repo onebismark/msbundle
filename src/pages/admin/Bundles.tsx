@@ -654,7 +654,7 @@ function BundleModal({
       role="dialog"
       aria-modal="true"
     >
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+      <div className="absolute inset-0 bg-black/60" />
       <div
         className="relative w-full max-w-md rounded-2xl bg-card ring-1 ring-line shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)] max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
@@ -1178,7 +1178,7 @@ function MoolreCatalogue({ onClose }: { onClose: () => void }) {
   }, []);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onClose} role="dialog" aria-modal="true">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+      <div className="absolute inset-0 bg-black/60" />
       <div className="relative w-full max-w-2xl rounded-2xl bg-card ring-1 ring-line max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <header className="px-6 py-4 border-b border-line flex items-center justify-between sticky top-0 bg-card">
           <div>
