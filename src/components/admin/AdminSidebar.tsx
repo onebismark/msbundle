@@ -64,7 +64,7 @@ export function AdminSidebar({
         <div className="px-5 pt-5 pb-4 flex items-center justify-between">
           <Link to="/admin" onClick={onClose} className="flex items-center gap-2.5">
             <img
-              src="/ms-app-icon.png"
+              src="/ms-icon-96.png"
               alt=""
               aria-hidden="true"
               className="h-8 w-8 rounded-lg shadow-[0_0_14px_rgba(30,91,255,0.35)]"

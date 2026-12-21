@@ -8,7 +8,7 @@ export function Footer() {
         <div>
           <Link to="/" className="flex items-center gap-2.5">
             <img
-              src="/ms-app-icon.png"
+              src="/ms-icon-96.png"
               alt=""
               aria-hidden="true"
               className="h-9 w-9 rounded-lg"

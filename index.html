@@ -10,7 +10,7 @@
     <link rel="icon" type="image/png" href="/ms-favicon.png" />
 
     <!-- iOS home-screen icon + PWA -->
-    <link rel="apple-touch-icon" href="/ms-app-icon.png" />
+    <link rel="apple-touch-icon" href="/ms-app-icon-192.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="MS Bundle" />
@@ -21,7 +21,10 @@
     <!-- Premium typography -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <!-- Loaded without blocking the first paint -->
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+    <link rel="preload" as="image" href="/ms-icon-96.png" />
 
     <!-- Apply stored theme before React renders so there's no flash -->
     <script>

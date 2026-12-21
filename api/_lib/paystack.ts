@@ -78,3 +78,20 @@ export function paystackMode(): "live" | "test" | "unset" {
   const k = process.env.PAYSTACK_SECRET_KEY ?? "";
   return k.startsWith("sk_live_") ? "live" : k.startsWith("sk_test_") ? "test" : "unset";
 }
+
+type WebhookEndpoint = { id?: number | string; name?: string; url: string; events?: string[] };
+
+/**
+ * Paystack's Webhook Endpoints API lets one account send events to several URLs
+ * (e.g. Markmix Digital and MSBUNDLE), without touching the dashboard webhook.
+ */
+export async function ensureWebhookEndpoint(url: string): Promise<{ created: boolean; endpoints: WebhookEndpoint[] }> {
+  const list = await call<WebhookEndpoint[] | { data?: WebhookEndpoint[] }>("/integration/webhooks/endpoints");
+  const endpoints = Array.isArray(list) ? list : list?.data ?? [];
+  if (endpoints.some((e) => e.url?.toLowerCase() === url.toLowerCase())) return { created: false, endpoints };
+  const made = await call<WebhookEndpoint>("/integration/webhooks/endpoints", {
+    method: "POST",
+    body: JSON.stringify({ name: "MSBUNDLE", url, events: ["charge.success", "refund.processed"] }),
+  });
+  return { created: true, endpoints: [...endpoints, made] };
+}

@@ -82,7 +82,7 @@ export function AdminLayout() {
           </button>
           <div className="flex items-center gap-2">
             <img
-              src="/ms-app-icon.png"
+              src="/ms-icon-96.png"
               alt=""
               aria-hidden
               className="h-7 w-7 rounded-md"
