@@ -16,6 +16,8 @@ import { OrderDetail } from "./pages/admin/OrderDetail";
 import { Bundles } from "./pages/admin/Bundles";
 import { Earnings } from "./pages/admin/Earnings";
 import { Settings } from "./pages/admin/Settings";
+import { Suppliers } from "./pages/admin/Suppliers";
+import { Providers } from "./pages/admin/Providers";
 
 const routes: RouteObject[] = [
   {
@@ -37,6 +39,8 @@ const routes: RouteObject[] = [
       { path: "orders", Component: Orders },
       { path: "orders/:id", Component: OrderDetail },
       { path: "bundles", Component: Bundles },
+      { path: "suppliers", Component: Suppliers },
+      { path: "providers", Component: Providers },
       { path: "earnings", Component: Earnings },
       { path: "settings", Component: Settings },
     ],

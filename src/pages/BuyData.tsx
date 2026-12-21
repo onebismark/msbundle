@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   NETWORKS,
@@ -7,7 +7,7 @@ import {
   type NetworkFilter,
   type Plan,
 } from "../lib/networks";
-import { getPlansForFilter } from "../lib/bundles";
+import { bundlesStatus, getPlansForFilter, getStoreInfo, loadPublicBundles } from "../lib/bundles";
 import { calculateTotal, formatGHS } from "../lib/pricing";
 import { BuyModal } from "../components/BuyModal";
 
@@ -15,7 +15,20 @@ export function BuyData() {
   const [filter, setFilter] = useState<NetworkFilter>("ALL");
   const [activePlan, setActivePlan] = useState<Plan | null>(null);
 
-  const plans = useMemo(() => getPlansForFilter(filter), [filter]);
+  const [version, setVersion] = useState(0);
+
+  // Prices come from the server so every visitor sees the same, current list.
+  useEffect(() => {
+    const onChange = () => setVersion((v) => v + 1);
+    window.addEventListener("storage", onChange);
+    loadPublicBundles();
+    return () => window.removeEventListener("storage", onChange);
+  }, []);
+  const loadState = bundlesStatus();
+  const store = getStoreInfo();
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const plans = useMemo(() => getPlansForFilter(filter), [filter, version]);
 
   // When filter = ALL, render grouped sections (MTN, Telecel, AT)
   const grouped = useMemo(() => {
@@ -50,6 +63,19 @@ export function BuyData() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-12 pb-24">
+      {(store.announcement || !store.open) && (
+        <div
+          className={`mb-6 rounded-2xl px-4 py-3 text-sm ring-1 ${
+            store.open
+              ? "bg-brand-blue/10 ring-brand-blue/30 text-fg"
+              : "bg-amber-500/10 ring-amber-500/30 text-amber-800 dark:text-amber-200"
+          }`}
+        >
+          {!store.open && <span className="font-semibold">Checkout is paused. </span>}
+          {!store.open ? store.closedMessage : store.announcement}
+          {!store.open && store.announcement && <span className="block mt-1">{store.announcement}</span>}
+        </div>
+      )}
       <Hero />
 
       {/* Bundles section */}
@@ -59,6 +85,21 @@ export function BuyData() {
           title="Pick your bundle"
           aside={`${plans.length} available`}
         />
+
+        {loadState.status !== "ready" && plans.length === 0 && (
+          <div className="mt-6 rounded-2xl bg-card ring-1 ring-line p-6 text-center text-sm text-fg-muted">
+            {loadState.status === "error" ? (
+              <>
+                Couldn't load bundles. {loadState.error}{" "}
+                <button type="button" className="font-semibold underline" onClick={() => loadPublicBundles()}>
+                  Try again
+                </button>
+              </>
+            ) : (
+              "Loading today's prices…"
+            )}
+          </div>
+        )}
 
         {/* Filter chips */}
         <div

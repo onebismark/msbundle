@@ -93,7 +93,7 @@ export function Dashboard() {
       </div>
 
       {/* Two-column layout */}
-      <div className="mt-8 grid lg:grid-cols-[1.3fr,1fr] gap-5">
+      <div className="mt-8 grid lg:grid-cols-[1.3fr_1fr] gap-5">
         {/* Pending queue */}
         <section className="card-shadow rounded-2xl bg-card ring-1 ring-line overflow-hidden">
           <header className="flex items-center justify-between px-5 py-4 border-b border-line">

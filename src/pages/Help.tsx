@@ -24,11 +24,11 @@ const FAQS = [
   },
   {
     q: "What if my bundle doesn't arrive?",
-    a: "Contact support with your MSB- order ID. We'll either re-deliver the bundle within minutes or refund the full amount automatically.",
+    a: "Contact support with your MSB- order ID. We'll either re-deliver the bundle within minutes or refund the full amount to your original payment method.",
   },
   {
     q: "Can I get a refund?",
-    a: "Yes — any failed delivery is refunded in full to your original payment method, usually within 24 hours.",
+    a: "Yes — any failed delivery is refunded in full to your original payment method, usually within 1–5 working days, depending on your bank or MoMo provider.",
   },
   {
     q: "Do you operate 24/7?",

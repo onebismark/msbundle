@@ -1,5 +1,6 @@
 import type { NetworkCode } from "./networks";
 import { calculateProfit } from "./pricing";
+import { adminCall, apiGet, ApiError, notifyDataChanged } from "./api";
 
 export type OrderStatus = "pending" | "processing" | "completed" | "failed";
 
@@ -35,156 +36,151 @@ export type Order = {
   updatedAt?: string;
   adminNote?: string;
   statusHistory?: StatusChange[];
+  // -- Server fields --
+  bundleId?: string;
+  /** false while waiting for the customer to finish paying */
+  paid?: boolean;
+  refunded?: boolean;
+  source?: "web" | "admin";
+  paidAmount?: number;
+  payChannel?: string;
+  supplier?: string;
+  supplierRef?: string;
+  supplierStatus?: string;
+  supplierMessage?: string;
+  attempts?: number;
+  attemptLog?: { supplier: string; at: string; result: string; message?: string }[];
+  sentAt?: string;
+  deliveredAt?: string;
 };
 
-const KEY = "msbundle.orders.v2";
+/* -------------------------------------------------------------------------- */
+/* Cache (filled from /api)                                                   */
+/* -------------------------------------------------------------------------- */
+
+let adminOrders: Order[] = [];
+const publicOrders = new Map<string, Order>();
+
+export function setAdminOrders(list: Order[]): void {
+  adminOrders = list;
+}
+
+function upsert(order: Order): Order {
+  const i = adminOrders.findIndex((o) => o.id === order.id);
+  if (i === -1) adminOrders = [order, ...adminOrders];
+  else adminOrders = adminOrders.map((o) => (o.id === order.id ? order : o));
+  notifyDataChanged();
+  return order;
+}
 
 /* -------------------------------------------------------------------------- */
 /* Read                                                                       */
 /* -------------------------------------------------------------------------- */
 
+/** Admin: every paid order. Customer pages: empty (they use fetchPublicOrder). */
 export function getOrders(): Order[] {
+  return adminOrders;
+}
+
+export function findOrder(id: string): Order | undefined {
+  const needle = id.trim().toUpperCase();
+  return adminOrders.find((o) => o.id.toUpperCase() === needle) ?? publicOrders.get(needle);
+}
+
+/** Customer: fetch an order's live status from the server. */
+export async function fetchPublicOrder(id: string): Promise<Order | null> {
+  const needle = id.trim().toUpperCase();
   try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed as Order[];
+    const res = await apiGet<{ order: Order }>(`/api/order?id=${encodeURIComponent(needle)}`);
+    publicOrders.set(needle, res.order);
+    rememberOrderId(needle);
+    return res.order;
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 404 || e.status === 400)) return null;
+    throw e;
+  }
+}
+
+/* Orders this browser placed, so the tracker can list them. */
+const MY_ORDERS_KEY = "msbundle.my-orders";
+
+export function rememberOrderId(id: string): void {
+  try {
+    const list = getMyOrderIds().filter((x) => x !== id);
+    list.unshift(id);
+    localStorage.setItem(MY_ORDERS_KEY, JSON.stringify(list.slice(0, 20)));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function getMyOrderIds(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MY_ORDERS_KEY) ?? "[]");
+    return Array.isArray(raw) ? raw.filter((x) => typeof x === "string") : [];
   } catch {
     return [];
   }
 }
 
-export function findOrder(id: string): Order | undefined {
-  const needle = id.trim().toUpperCase();
-  return getOrders().find((o) => o.id.toUpperCase() === needle);
-}
-
 /* -------------------------------------------------------------------------- */
-/* Write (customer)                                                           */
+/* Admin operations (server-side)                                             */
 /* -------------------------------------------------------------------------- */
 
-export function saveOrder(order: Order): void {
-  const orders = getOrders();
-  orders.unshift(order);
-  localStorage.setItem(KEY, JSON.stringify(orders));
+async function orderAction(action: string, data: Record<string, unknown>): Promise<Order> {
+  const res = await adminCall<{ order: Order }>(action, data);
+  return upsert(res.order);
 }
 
-/* -------------------------------------------------------------------------- */
-/* Admin operations                                                           */
-/* -------------------------------------------------------------------------- */
-
-function persist(orders: Order[]): void {
-  localStorage.setItem(KEY, JSON.stringify(orders));
+export function updateOrderStatus(id: string, newStatus: OrderStatus, note?: string): Promise<Order> {
+  return orderAction("order.status", { id, status: newStatus, note });
 }
 
-export function updateOrderStatus(
-  id: string,
-  newStatus: OrderStatus,
-  note?: string,
-): Order | null {
-  const orders = getOrders();
-  const idx = orders.findIndex((o) => o.id === id);
-  if (idx === -1) return null;
-
-  const old = orders[idx];
-  if (old.status === newStatus) return old;
-
-  const change: StatusChange = {
-    from: old.status,
-    to: newStatus,
-    at: new Date().toISOString(),
-    note: note?.trim() || undefined,
-  };
-
-  const updated: Order = {
-    ...old,
-    status: newStatus,
-    updatedAt: new Date().toISOString(),
-    statusHistory: [...(old.statusHistory ?? []), change],
-  };
-
-  orders[idx] = updated;
-  persist(orders);
-  return updated;
+export function updateOrderNote(id: string, note: string): Promise<Order> {
+  return orderAction("order.note", { id, note });
 }
 
-export function updateOrderNote(id: string, note: string): Order | null {
-  const orders = getOrders();
-  const idx = orders.findIndex((o) => o.id === id);
-  if (idx === -1) return null;
-
-  orders[idx] = {
-    ...orders[idx],
-    adminNote: note.trim() || undefined,
-    updatedAt: new Date().toISOString(),
-  };
-  persist(orders);
-  return orders[idx];
+export async function updateOrderPhone(id: string, newPhone: string): Promise<Order | null> {
+  if (!isValidGhanaPhone(newPhone)) return null;
+  return orderAction("order.phone", { id, phone: newPhone });
 }
 
-/** Update the recipient phone — used by admin to correct typos. */
-export function updateOrderPhone(id: string, newPhone: string): Order | null {
-  const cleaned = formatPhone(newPhone);
-  if (!isValidGhanaPhone(cleaned)) return null;
-
-  const orders = getOrders();
-  const idx = orders.findIndex((o) => o.id === id);
-  if (idx === -1) return null;
-
-  orders[idx] = {
-    ...orders[idx],
-    phone: cleaned,
-    updatedAt: new Date().toISOString(),
-  };
-  persist(orders);
-  return orders[idx];
+/** Resend a pending/failed order to the supplier API. */
+export function retryOrder(id: string, supplier?: string): Promise<Order> {
+  return orderAction("order.retry", { id, supplier });
 }
 
-/**
- * Admin manually creates an order (e.g. for a WhatsApp order received
- * outside the checkout flow). The status defaults to "pending".
- */
+/** Refund the customer through Paystack. */
+export function refundOrder(id: string): Promise<Order> {
+  return orderAction("order.refund", { id });
+}
+
+export async function refreshOrder(id: string): Promise<Order> {
+  return orderAction("order.get", { id });
+}
+
+/** Admin records an order paid outside the site (e.g. MoMo to your number). */
 export function createOrderManually(input: {
-  network: NetworkCode;
-  planSize: string;
-  validity: string;
-  basePrice: number;
-  supplierPrice: number;
-  fee: number;
-  total: number;
+  bundleId: string;
   phone: string;
   status?: OrderStatus;
   adminNote?: string;
-}): Order {
-  const order: Order = {
-    id: generateOrderId(),
-    network: input.network,
-    planSize: input.planSize,
-    validity: input.validity,
-    basePrice: input.basePrice,
-    supplierPrice: input.supplierPrice,
-    fee: input.fee,
-    total: input.total,
-    phone: formatPhone(input.phone),
+  autoSend?: boolean;
+}): Promise<Order> {
+  return orderAction("order.create", {
+    bundleId: input.bundleId,
+    phone: input.phone,
     status: input.status ?? "pending",
-    createdAt: new Date().toISOString(),
-    adminNote: input.adminNote?.trim() || undefined,
-  };
-  saveOrder(order);
-  return order;
+    note: input.adminNote,
+    autoSend: input.autoSend,
+  });
 }
 
-export function deleteOrder(id: string): boolean {
-  const orders = getOrders();
-  const filtered = orders.filter((o) => o.id !== id);
-  if (filtered.length === orders.length) return false;
-  persist(filtered);
+export async function deleteOrder(id: string): Promise<boolean> {
+  await adminCall("order.delete", { id });
+  adminOrders = adminOrders.filter((o) => o.id !== id);
+  notifyDataChanged();
   return true;
-}
-
-export function clearAllOrders(): void {
-  localStorage.removeItem(KEY);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -514,7 +510,20 @@ export function formatPhone(raw: string): string {
 
 export function isValidGhanaPhone(raw: string): boolean {
   const digits = formatPhone(raw);
-  return /^0[2-9]\d{8}$/.test(digits) || /^233[2-9]\d{8}$/.test(digits);
+  return /^0[235]\d{8}$/.test(digits) || /^233[235]\d{8}$/.test(digits);
+}
+
+const PREFIXES: Record<string, NetworkCode> = {
+  "024": "MTN", "054": "MTN", "055": "MTN", "059": "MTN", "025": "MTN", "053": "MTN",
+  "020": "TELECEL", "050": "TELECEL",
+  "026": "AT", "056": "AT", "027": "AT", "057": "AT",
+};
+
+/** Best guess of a number's network from its prefix (ported numbers can differ). */
+export function guessNetwork(raw: string): NetworkCode | null {
+  let d = formatPhone(raw);
+  if (d.startsWith("233")) d = "0" + d.slice(3);
+  return PREFIXES[d.slice(0, 3)] ?? null;
 }
 
 export function formatPhoneDisplay(phone: string): string {

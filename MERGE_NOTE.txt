@@ -1,9 +1,0 @@
-# Automatic PR: Merge fix/vercel-admin-rewrite into main
-
-This is an automated merge of branch `fix/vercel-admin-rewrite` into `main` to apply SPA routing fixes for admin pages and add a 404 fallback.
-
-Files merged:
-- vercel.json (added explicit admin rewrite)
-- 404.html (redirect fallback)
-
-If anything breaks in the deployment, I will monitor the Vercel logs and submit follow-up fixes.

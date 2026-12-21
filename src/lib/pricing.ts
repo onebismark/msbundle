@@ -1,6 +1,13 @@
 /** Transaction fee applied on top of every bundle's selling price */
-export const FEE_RATE = 0.03;
-export const FEE_PERCENT_LABEL = "3%";
+export let FEE_RATE = 0.03;
+export let FEE_PERCENT_LABEL = "3%";
+
+/** The server owns the fee; pages call this after loading settings. */
+export function setFeeRate(rate: number): void {
+  if (!Number.isFinite(rate) || rate < 0) return;
+  FEE_RATE = rate;
+  FEE_PERCENT_LABEL = `${Math.round(rate * 1000) / 10}%`;
+}
 
 function round2(amount: number): number {
   return Math.round(amount * 100) / 100;

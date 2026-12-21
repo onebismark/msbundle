@@ -6,6 +6,7 @@ export function AdminLogin() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
 
   // Already authenticated → redirect (uses <Navigate> so we don't navigate during render)
@@ -13,14 +14,21 @@ export function AdminLogin() {
     return <Navigate to="/admin" replace />;
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setError(null);
-    if (login(password)) {
-      navigate("/admin", { replace: true });
-    } else {
+    setBusy(true);
+    try {
+      if (await login(password)) {
+        navigate("/admin", { replace: true });
+        return;
+      }
       setError("Incorrect password.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't sign in.");
     }
+    setBusy(false);
   };
 
   return (
@@ -105,17 +113,16 @@ export function AdminLogin() {
 
             <button
               type="submit"
-              disabled={!password}
+              disabled={!password || busy}
               className="w-full py-3 rounded-xl font-semibold text-white bg-gradient-to-r from-brand-blue to-brand-green hover:brightness-110 active:brightness-95 disabled:from-surface-hover disabled:to-surface-hover disabled:text-fg-subtle disabled:cursor-not-allowed transition shadow-[0_10px_30px_-8px_rgba(30,215,96,0.4)] disabled:shadow-none"
             >
-              Sign in
+              {busy ? "Signing in…" : "Sign in"}
             </button>
           </form>
 
           <div className="mt-6 pt-5 border-t border-line text-xs text-fg-subtle leading-relaxed">
-            Default password is{" "}
-            <span className="font-mono text-fg">admin1234</span> — change it in
-            Settings after signing in.
+            First sign-in uses the <span className="font-mono text-fg">ADMIN_PASSWORD</span>{" "}
+            you set in Vercel. Change it in Settings afterwards.
           </div>
         </div>
 
