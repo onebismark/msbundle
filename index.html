@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#020617" />
+    <meta name="description" content="MS Bundle — cheap, reliable mobile data bundles in Ghana. MTN, Telecel and AirtelTigo." />
+
+    <!-- Browser tab favicon -->
+    <link rel="icon" type="image/png" href="/ms-favicon.png" />
+
+    <!-- iOS home-screen icon + PWA -->
+    <link rel="apple-touch-icon" href="/ms-app-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="MS Bundle" />
+
+    <!-- Android / Chrome PWA manifest -->
+    <link rel="manifest" href="/manifest.json" />
+
+    <!-- Premium typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+    <!-- Paystack Inline JS — provides window.PaystackPop -->
+    <script src="https://js.paystack.co/v2/inline.js" defer></script>
+
+    <!-- Apply stored theme before React renders so there's no flash -->
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem("msbundle.theme");
+          if (t !== "dark" && t !== "light") t = "dark";
+          var root = document.documentElement;
+          root.classList.add(t);
+          root.style.colorScheme = t;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute("content", t === "dark" ? "#050816" : "#f6f8fc");
+        } catch (e) {
+          document.documentElement.classList.add("dark");
+        }
+      })();
+    </script>
+
+    <title>MS Bundle — Cheap Data Bundles in Ghana</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
