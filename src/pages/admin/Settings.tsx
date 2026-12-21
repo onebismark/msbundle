@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   changePassword,
+  connectPaystackWebhook,
   getAdminInfo,
   isDefaultPassword,
   PASSWORD_RULES,
@@ -116,16 +117,7 @@ function IntegrationSection() {
           </Link>
         </div>
 
-        <UrlRow
-          label="Paystack webhook URL"
-          url={`${site}/api/paystack/webhook`}
-          hint="Paystack Dashboard → Settings → API Keys & Webhooks → Live (and Test) Webhook URL."
-        />
-        <UrlRow
-          label="Paystack callback URL"
-          url={`${site}/order`}
-          hint="Optional — the checkout already sends customers back to their order page."
-        />
+        <PaystackWebhook site={site} />
         <UrlRow
           label="Supplier webhook URL"
           url={`${site}/api/supplier/webhook?token=YOUR_SUPPLIER_WEBHOOK_TOKEN`}
@@ -145,6 +137,45 @@ function IntegrationSection() {
         </div>
       </div>
     </section>
+  );
+}
+
+function PaystackWebhook({ site }: { site: string }) {
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<{ ok: boolean; message: string; endpoints?: { name: string; url: string }[] } | null>(null);
+  const connect = async () => {
+    setBusy(true);
+    try {
+      setRes(await connectPaystackWebhook());
+    } catch (e) {
+      setRes({ ok: false, message: e instanceof Error ? e.message : "Failed" });
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="rounded-xl bg-summary ring-1 ring-line p-4 space-y-2">
+      <div className="text-[10px] font-semibold uppercase tracking-wider text-fg-subtle">Paystack webhook</div>
+      <div className="font-mono text-xs text-fg break-all">{site}/api/paystack/webhook</div>
+      <p className="text-xs text-fg-muted">
+        Using the same Paystack account as another site (e.g. Markmix Digital)? Don't replace its webhook. Click below and
+        MSBUNDLE is added as an <span className="font-semibold">extra</span> webhook through Paystack's API. If you don't have
+        another site, you can also paste this URL in Paystack → Settings → API Keys &amp; Webhooks. Customers are sent back
+        to their order page automatically, so the dashboard Callback URL can stay as it is.
+      </p>
+      <button type="button" onClick={connect} disabled={busy}
+        className="px-4 py-2 rounded-lg text-sm font-semibold bg-surface ring-1 ring-line hover:bg-surface-hover disabled:opacity-50">
+        {busy ? "Connecting…" : "Add MSBUNDLE webhook to Paystack"}
+      </button>
+      {res && (
+        <div className={`text-xs ${res.ok ? "text-brand-green-700 dark:text-brand-green" : "text-red-600 dark:text-red-300"}`}>
+          {res.message}
+          {res.endpoints && res.endpoints.length > 0 && (
+            <ul className="mt-1 text-fg-muted">{res.endpoints.map((e) => <li key={e.url} className="font-mono break-all">{e.name ? `${e.name}: ` : ""}{e.url}</li>)}</ul>
+          )}
+          {!res.ok && <p className="mt-1 text-fg-muted">Payments still confirm without it: the order page and the admin check Paystack directly.</p>}
+        </div>
+      )}
+    </div>
   );
 }
 

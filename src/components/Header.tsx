@@ -13,7 +13,7 @@ export function Header() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
         <NavLink to="/" className="flex items-center gap-2.5 shrink-0">
           <img
-            src="/ms-app-icon.png"
+            src="/ms-icon-96.png"
             alt=""
             aria-hidden="true"
             className="h-9 w-9 rounded-lg shadow-[0_0_18px_rgba(30,91,255,0.35)]"

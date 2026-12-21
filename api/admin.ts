@@ -5,7 +5,7 @@ import { env } from "./_lib/env.js";
 import { pricingSettings, routingSettings, storeSettings, type RoutingSettings, type StoreSettings } from "./_lib/config.js";
 import { fail, handle, json, normalizePhone, readJson, round2 } from "./_lib/http.js";
 import { adminView, fulfil, getOrder, newOrderId, refreshFromSupplier, transition, type DbStatus, type OrderRow } from "./_lib/orders.js";
-import { paystackMode, refundTransaction } from "./_lib/paystack.js";
+import { ensureWebhookEndpoint, paystackMode, refundTransaction } from "./_lib/paystack.js";
 import { reconcile } from "./_lib/reconcile.js";
 import { allHealth } from "./_lib/router.js";
 import { listMoolreBundles } from "./_lib/suppliers/moolre.js";
@@ -385,6 +385,25 @@ export const POST = handle(async (request) => {
       if (next.length < 8) return fail("Use at least 8 characters.");
       await setPassword(next);
       return json({ ok: true });
+    }
+
+    case "paystack.webhook": {
+      const url = `${env.siteUrl()}/api/paystack/webhook`;
+      try {
+        const r = await ensureWebhookEndpoint(url);
+        return json({
+          ok: true,
+          result: {
+            ok: true,
+            message: r.created
+              ? `Added ${url} as an extra Paystack webhook. Your other site's webhook is untouched.`
+              : `${url} is already registered with Paystack.`,
+            endpoints: r.endpoints.map((e) => ({ name: e.name ?? "", url: e.url })),
+          },
+        });
+      } catch (e) {
+        return json({ ok: true, result: { ok: false, message: e instanceof Error ? e.message : "Paystack refused the request" } });
+      }
     }
 
     case "reconcile":

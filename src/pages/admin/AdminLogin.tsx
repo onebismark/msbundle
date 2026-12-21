@@ -42,7 +42,7 @@ export function AdminLogin() {
       <div className="relative w-full max-w-sm">
         <Link to="/" className="flex items-center justify-center gap-3 mb-8 animate-fade-in-up">
           <img
-            src="/ms-app-icon.png"
+            src="/ms-icon-96.png"
             alt=""
             aria-hidden
             className="h-12 w-12 rounded-xl shadow-[0_0_24px_rgba(30,91,255,0.45)]"

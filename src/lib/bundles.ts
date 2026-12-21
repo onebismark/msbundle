@@ -33,8 +33,25 @@ export type StoredBundle = Plan & {
 
 export type ProviderCode = { plan?: string; cost?: number | null; enabled?: boolean };
 
+const CACHE_KEY = "msbundle.bundles.cache";
 let cache: StoredBundle[] = [];
 let status: "idle" | "loading" | "ready" | "error" = "idle";
+
+// Show last-known prices instantly while fresh ones load (checkout always uses server prices).
+try {
+  const raw = localStorage.getItem(CACHE_KEY);
+  if (raw) {
+    const saved = JSON.parse(raw) as { bundles: StoredBundle[]; store: StoreInfo; feeRate: number };
+    if (Array.isArray(saved.bundles)) {
+      cache = saved.bundles;
+      store = saved.store ?? store;
+      setFeeRate(saved.feeRate);
+      status = "ready";
+    }
+  }
+} catch {
+  /* ignore */
+}
 let lastError = "";
 
 export function bundlesStatus() {
@@ -47,7 +64,7 @@ export function setBundlesCache(list: StoredBundle[]): void {
 }
 
 export async function loadPublicBundles(): Promise<void> {
-  status = "loading";
+  if (status !== "ready") status = "loading";
   try {
     const res = await apiGet<{
       bundles: Omit<StoredBundle, "active" | "isDefault" | "supplierPrice">[];
@@ -58,8 +75,13 @@ export async function loadPublicBundles(): Promise<void> {
     setFeeRate(res.feeRate);
     cache = res.bundles.map((b) => ({ ...b, supplierPrice: 0, active: true, isDefault: false }));
     status = "ready";
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ bundles: cache, store, feeRate: res.feeRate }));
+    } catch {
+      /* ignore */
+    }
   } catch (e) {
-    status = "error";
+    if (cache.length === 0) status = "error";
     lastError = e instanceof Error ? e.message : "Couldn't load bundles";
   }
   notifyDataChanged();

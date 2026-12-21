@@ -14,9 +14,11 @@ export const POST = handle(async (request) => {
   }
   const evt = JSON.parse(raw) as { event?: string; data?: { reference?: string } };
   const reference = evt.data?.reference ?? null;
+  // Shared Paystack account: events from other sites (e.g. Markmix Digital) are acknowledged and ignored.
+  if (!reference || !/^MSB-/.test(reference)) return json({ ok: true, ignored: true });
   await logWebhook("paystack", evt.event ?? null, reference, evt);
 
-  if (evt.event === "charge.success" && reference) {
+  if (evt.event === "charge.success") {
     const order = await getOrder(reference);
     if (order) {
       // Never trust the payload alone — confirm amount/status with Paystack.

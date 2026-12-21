@@ -204,3 +204,8 @@ export async function testProvider(id: string): Promise<{ ok: boolean; message: 
   const res = await adminCall<{ result: { ok: boolean; message: string } }>("providers.test", { id });
   return res.result;
 }
+
+export async function connectPaystackWebhook(): Promise<{ ok: boolean; message: string; endpoints?: { name: string; url: string }[] }> {
+  const res = await adminCall<{ result: { ok: boolean; message: string; endpoints?: { name: string; url: string }[] } }>("paystack.webhook");
+  return res.result;
+}
