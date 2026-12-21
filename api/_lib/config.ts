@@ -4,10 +4,11 @@ export type StoreSettings = { open: boolean; closedMessage: string; announcement
 export type PricingSettings = { feeRate: number };
 export type RoutingSettings = {
   /** auto = pick the best supplier per order; or force one; manual = admin delivers by hand */
-  mode: "auto" | "datahub" | "moolre" | "manual";
+  mode: "auto" | "manual" | string; // or a provider id to force it
   /** what "best" means in auto mode */
   prefer: "speed" | "cost";
-  enabled: { datahub: boolean; moolre: boolean };
+  /** legacy per-provider switch; the provider's own "enabled" flag is the main one */
+  enabled: Record<string, boolean>;
   /** warn in the dashboard when a wallet drops below this (GHS) */
   lowBalanceAlert: number;
 };

@@ -22,6 +22,8 @@ export type BundleCodes = {
   moolre_plan: string | null;
   moolre_cost: number | null;
   moolre_enabled: boolean | null;
+  /** codes for dashboard-added providers, keyed by provider id */
+  provider_codes: Record<string, { plan?: string; cost?: number | null; enabled?: boolean }> | null;
 };
 
 export type FulfilInput = {
@@ -36,7 +38,8 @@ export type FulfilInput = {
 };
 
 export interface Supplier {
-  name: "datahub" | "moolre";
+  /** provider id: "datahub", "moolre", or a custom id like "custom-ab12" */
+  name: string;
   label: string;
   /** API keys present in the environment */
   configured(): boolean;
@@ -48,4 +51,6 @@ export interface Supplier {
   send(input: FulfilInput): Promise<SupplierResult>;
   /** Latest state of an order already sent. */
   status(input: FulfilInput): Promise<SupplierResult>;
+  /** Optional wallet balance check (used by "Test connection") */
+  balance?(): Promise<number | null>;
 }

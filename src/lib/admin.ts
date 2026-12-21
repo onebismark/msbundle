@@ -7,7 +7,32 @@ import { setBundlesCache, type StoredBundle } from "./bundles";
 import { setFeeRate } from "./pricing";
 import { setAdminOrders, type Order } from "./orders";
 
-export type SupplierName = "datahub" | "moolre";
+export type SupplierName = string;
+
+export type CustomEndpoint = { method: "GET" | "POST" | "PUT"; path: string; bodyType: "json" | "form" | "none"; body: string };
+export type CustomConfig = {
+  baseUrl: string;
+  headers: string;
+  networkCodes: { MTN: string; TELECEL: string; AT: string };
+  purchase: CustomEndpoint & { successPath: string; successValues: string; refPath: string; statusPath: string; messagePath: string; balancePath: string };
+  status: CustomEndpoint & { statusPath: string; messagePath: string };
+  balance: CustomEndpoint & { balancePath: string };
+  completedValues: string;
+  failedValues: string;
+};
+
+export type ProviderInfo = {
+  id: string;
+  type: "datahub" | "moolre" | "custom";
+  label: string;
+  enabled: boolean;
+  baseUrl: string;
+  custom: CustomConfig | null;
+  secrets: Record<string, { set: boolean; masked: string; source: "dashboard" | "env" | "none" }>;
+  configured: boolean;
+  builtIn: boolean;
+  updatedAt: string | null;
+};
 
 export type SupplierHealth = {
   name: SupplierName;
@@ -41,6 +66,7 @@ type SettingsBlock = {
   pricing: { feeRate: number };
   routing: RoutingSettings;
   health: SupplierHealth[];
+  providers: ProviderInfo[];
 };
 
 export type AdminInfo = SettingsBlock & {
@@ -129,7 +155,7 @@ export async function changePassword(oldPassword: string, newPassword: string): 
 export const PASSWORD_RULES = { minLength: 8 };
 
 function applySettings(b: SettingsBlock) {
-  if (info) info = { ...info, store: b.store, pricing: b.pricing, routing: b.routing, health: b.health };
+  if (info) info = { ...info, store: b.store, pricing: b.pricing, routing: b.routing, health: b.health, providers: b.providers };
   setFeeRate(b.pricing.feeRate);
 }
 
@@ -148,4 +174,33 @@ export function lowBalanceSuppliers(): SupplierHealth[] {
   if (!info) return [];
   const limit = info.routing.lowBalanceAlert;
   return info.health.filter((h) => h.configured && h.enabled && h.balance && h.balance.amount < limit);
+}
+
+export type ProviderEdit = {
+  id?: string;
+  type?: "custom";
+  label?: string;
+  enabled?: boolean;
+  baseUrl?: string;
+  /** blank = keep current, "__clear__" = remove */
+  secrets?: Record<string, string>;
+  custom?: CustomConfig;
+};
+
+export async function saveProvider(edit: ProviderEdit): Promise<ProviderInfo> {
+  const res = await adminCall<SettingsBlock & { provider: ProviderInfo }>("providers.save", edit as Record<string, unknown>);
+  applySettings(res);
+  notifyDataChanged();
+  return res.provider;
+}
+
+export async function deleteProvider(id: string): Promise<void> {
+  const res = await adminCall<SettingsBlock>("providers.delete", { id });
+  applySettings(res);
+  notifyDataChanged();
+}
+
+export async function testProvider(id: string): Promise<{ ok: boolean; message: string }> {
+  const res = await adminCall<{ result: { ok: boolean; message: string } }>("providers.test", { id });
+  return res.result;
 }

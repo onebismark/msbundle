@@ -22,6 +22,8 @@ create table if not exists public.msb_bundles (
   moolre_plan      text,
   moolre_cost      numeric(10,2),
   moolre_enabled   boolean not null default true,
+  -- Codes for providers added in the dashboard: { "<provider id>": { "plan": "…", "cost": 4.2, "enabled": true } }
+  provider_codes   jsonb not null default '{}'::jsonb,
   created_at       timestamptz not null default now(),
   updated_at       timestamptz not null default now()
 );

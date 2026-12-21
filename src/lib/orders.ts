@@ -146,7 +146,7 @@ export async function updateOrderPhone(id: string, newPhone: string): Promise<Or
 }
 
 /** Resend a pending/failed order to the supplier API. */
-export function retryOrder(id: string, supplier?: "datahub" | "moolre"): Promise<Order> {
+export function retryOrder(id: string, supplier?: string): Promise<Order> {
   return orderAction("order.retry", { id, supplier });
 }
 

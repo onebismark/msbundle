@@ -1,11 +1,12 @@
-import { env } from "../env.js";
 import type { FulfilInput, Supplier, SupplierResult } from "./types.js";
 
 /**
  * DataHub Ghana — https://app.datahubgh.com/docs/api
  * Wholesale MTN / Telecel / AirtelTigo bundles from a pre-funded wallet.
  */
-const BASE = "https://app.datahubgh.com/api/external";
+const DEFAULT_BASE = "https://app.datahubgh.com/api/external";
+
+export type DatahubCreds = { apiKey: string; baseUrl?: string };
 
 const DEFAULT_KEYS: Record<FulfilInput["network"], string> = {
   MTN: "YELLO",
@@ -34,20 +35,21 @@ function mapStatus(s: string | undefined): SupplierResult["state"] {
   }
 }
 
-async function request(path: string, init: RequestInit = {}) {
-  const res = await fetch(BASE + path, {
+async function request(c: DatahubCreds, path: string, init: RequestInit = {}) {
+  const res = await fetch((c.baseUrl || DEFAULT_BASE).replace(/\/$/, "") + path, {
     ...init,
-    headers: { "x-api-key": env.datahubKey(), "content-type": "application/json", ...(init.headers ?? {}) },
+    headers: { "x-api-key": c.apiKey, "content-type": "application/json", ...(init.headers ?? {}) },
   });
   const body = (await res.json().catch(() => ({}))) as DhResponse;
   return { res, body };
 }
 
-export const datahub: Supplier = {
+export function makeDatahub(c: DatahubCreds, label = "DataHub GH"): Supplier {
+  const self: Supplier = {
   name: "datahub",
-  label: "DataHub GH",
+  label,
 
-  configured: () => !!process.env.DATAHUB_API_KEY,
+  configured: () => !!c.apiKey,
 
   supports: (input) => input.bundle?.datahub_enabled !== false && input.bundle?.datahub_plan !== "-",
 
@@ -58,7 +60,7 @@ export const datahub: Supplier = {
 
   async send(input) {
     const capacity = input.bundle?.datahub_plan || String(input.sizeGB);
-    const { res, body } = await request("/data-purchase", {
+    const { res, body } = await request(c, "/data-purchase", {
       method: "POST",
       body: JSON.stringify({
         networkKey: input.bundle?.datahub_network || DEFAULT_KEYS[input.network],
@@ -93,9 +95,11 @@ export const datahub: Supplier = {
   },
 
   async status(input) {
-    if (!input.supplierRef) return datahub.send(input); // never got a ref: resend safely (clientReference dedupes)
-    const { res, body } = await request(`/order-status?reference=${encodeURIComponent(input.supplierRef)}`);
+    if (!input.supplierRef) return self.send(input); // never got a ref: resend safely (clientReference dedupes)
+    const { res, body } = await request(c, `/order-status?reference=${encodeURIComponent(input.supplierRef)}`);
     if (!res.ok) return { state: "processing", message: body.error ?? body.message };
     return { state: mapStatus(body.data?.status), ref: input.supplierRef, rawStatus: body.data?.status, message: body.message };
   },
 };
+  return self;
+}

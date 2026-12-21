@@ -41,8 +41,8 @@ Go to Project → Settings → Environment Variables. See `.env.example` for the
 | `SITE_URL` | e.g. `https://msbundle.vercel.app` (where Paystack sends customers back) |
 | `ADMIN_PASSWORD` | first login only; change it in /admin/settings |
 | `ADMIN_SESSION_SECRET` | any long random string (40+ chars) |
-| `DATAHUB_API_KEY` | DataHub GH dashboard → API keys |
-| `MOOLRE_API_USER`, `MOOLRE_API_KEY`, `MOOLRE_ACCOUNT_NUMBER` | Moolre app → Sell on Our Platform wallet |
+| `SECRETS_KEY` | another long random string; encrypts provider keys saved in the dashboard. Set it once and never change it |
+| `DATAHUB_API_KEY`, `MOOLRE_*` | optional; you can type these in **/admin/providers** instead |
 | `SUPPLIER_WEBHOOK_TOKEN` | random string; also put it in the supplier webhook URL |
 | `CRON_SECRET` | random string; Vercel Cron uses it for the daily clean-up |
 
@@ -72,7 +72,14 @@ In **/admin/bundles**, each bundle has:
 - Health cards show success rate, average delivery time, wallet balance and the last error. A red banner appears when a wallet drops below your alert level.
 - On any order you can **Send (best supplier)**, **Via DataHub**, **Via Moolre**, **Refund customer** (through Paystack) or **Check status now**.
 
-## 6. Shop controls
+## 6. API keys & providers (/admin/providers)
+
+- Paste or rotate any provider key. It's saved encrypted (AES-256-GCM) and used by the very next order, with no redeploy. Keys are only ever shown masked (`••••1234`), and each one shows whether it came from the dashboard or from Vercel.
+- **Turn off** a provider that's down, and orders go to the others straight away.
+- **+ Custom API provider** connects any other wholesaler, whatever language their server is written in. You fill in their URL, headers and body using placeholders (`{{phone}}`, `{{networkCode}}`, `{{plan}}`, `{{reference}}`, `{{apiKey}}`…). Then you say where their JSON reply puts the reference and status (`data.status`) and which values mean delivered or failed. Finally, set that provider's plan code and cost on each bundle.
+- **Test connection** checks the keys without buying anything.
+
+## 7. Shop controls
 
 Open or close checkout with a message, set an announcement banner, and change the service fee. All of these are in /admin/suppliers.
 

@@ -9,6 +9,7 @@ const NAV = [
   { to: "/admin/orders", label: "Orders", icon: <OrdersIcon />, badgeKey: "pending" as const },
   { to: "/admin/bundles", label: "Bundles", icon: <BundlesIcon /> },
   { to: "/admin/suppliers", label: "Suppliers & store", icon: <BundlesIcon /> },
+  { to: "/admin/providers", label: "API keys", icon: <SettingsIcon /> },
   { to: "/admin/earnings", label: "Earnings", icon: <EarningsIcon /> },
   { to: "/admin/settings", label: "Settings", icon: <SettingsIcon /> },
 ];

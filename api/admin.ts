@@ -9,6 +9,8 @@ import { paystackMode, refundTransaction } from "./_lib/paystack.js";
 import { reconcile } from "./_lib/reconcile.js";
 import { allHealth } from "./_lib/router.js";
 import { listMoolreBundles } from "./_lib/suppliers/moolre.js";
+import { decrypt } from "./_lib/crypto.js";
+import { applyEdit, build, loadStored, moolreCreds, publicProvider, saveStored, type ProviderType, type StoredProvider } from "./_lib/providers.js";
 
 type Body = Record<string, unknown> & { action?: string };
 
@@ -37,6 +39,7 @@ function bundleView(b: BundleRow) {
     moolrePlan: b.moolre_plan ?? "",
     moolreCost: num(b.moolre_cost),
     moolreEnabled: b.moolre_enabled !== false,
+    providerCodes: (b.provider_codes as Record<string, unknown>) ?? {},
   };
 }
 
@@ -46,8 +49,20 @@ async function allBundles() {
 }
 
 async function adminSettings() {
-  const [store, pricing, routing, health] = await Promise.all([storeSettings(), pricingSettings(), routingSettings(), allHealth()]);
-  return { store, pricing, routing, health };
+  const [store, pricing, routing, health, providers] = await Promise.all([
+    storeSettings(), pricingSettings(), routingSettings(), allHealth(), loadStored(),
+  ]);
+  return { store, pricing, routing, health, providers: providers.map(publicProvider) };
+}
+
+function cleanCodes(raw: Record<string, unknown>) {
+  const out: Record<string, { plan?: string; cost?: number | null; enabled?: boolean }> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (!/^custom-[a-z0-9]+$/.test(k) || !v || typeof v !== "object") continue;
+    const o = v as Record<string, unknown>;
+    out[k] = { plan: s(o.plan).slice(0, 100) || undefined, cost: optMoney(o.cost), enabled: o.enabled !== false };
+  }
+  return out;
 }
 
 let lastFailedLogin = 0;
@@ -110,7 +125,8 @@ export const POST = handle(async (request) => {
       if (body.routing && typeof body.routing === "object") {
         const cur = await routingSettings();
         const r = body.routing as Partial<RoutingSettings>;
-        const mode = ["auto", "datahub", "moolre", "manual"].includes(s(r.mode)) ? (s(r.mode) as RoutingSettings["mode"]) : cur.mode;
+        const ids = (await loadStored()).map((p) => p.id);
+        const mode = ["auto", "manual", ...ids].includes(s(r.mode)) ? (s(r.mode) as RoutingSettings["mode"]) : cur.mode;
         const prefer = ["speed", "cost"].includes(s(r.prefer)) ? (s(r.prefer) as RoutingSettings["prefer"]) : cur.prefer;
         await setSetting("routing", {
           mode,
@@ -168,7 +184,7 @@ export const POST = handle(async (request) => {
       if (!o) return fail("Order not found.", 404);
       if (!["pending", "failed"].includes(o.status)) return fail("Only pending or failed orders can be sent.");
       if (!o.paid_at && o.source !== "admin") return fail("This order has no confirmed payment.");
-      const only = ["datahub", "moolre"].includes(s(body.supplier)) ? (s(body.supplier) as "datahub" | "moolre") : undefined;
+      const only = s(body.supplier) || undefined;
       return json({ ok: true, order: adminView(await fulfil(o, { force: true, only })) });
     }
 
@@ -230,6 +246,9 @@ export const POST = handle(async (request) => {
         datahub_cost: optMoney(body.datahubCost),
         moolre_plan: s(body.moolrePlan) || null,
         moolre_cost: optMoney(body.moolreCost),
+        ...(body.providerCodes && typeof body.providerCodes === "object"
+          ? { provider_codes: cleanCodes(body.providerCodes as Record<string, unknown>) }
+          : {}),
         updated_at: new Date().toISOString(),
       };
       if (typeof body.active === "boolean") row.active = body.active;
@@ -294,8 +313,71 @@ export const POST = handle(async (request) => {
       return json({ ok: true, changed, bundles: await allBundles() });
     }
 
-    case "moolre.bundles":
-      return json({ ok: true, bundles: await listMoolreBundles() });
+    case "moolre.bundles": {
+      const p = (await loadStored()).find((x) => x.type === "moolre" && x.id === (s(body.id) || "moolre"));
+      if (!p) return fail("Moolre provider not found.", 404);
+      return json({ ok: true, bundles: await listMoolreBundles(moolreCreds(p)) });
+    }
+
+    /* ----------------------------- providers ----------------------------- */
+    case "providers.save": {
+      // Create or update a provider: keys, label, on/off, custom API template.
+      const list = await loadStored();
+      const id = s(body.id);
+      let p: StoredProvider | undefined = list.find((x) => x.id === id);
+      if (!p) {
+        const type = s(body.type) as ProviderType;
+        if (type !== "custom") return fail("Only custom providers can be added.");
+        p = { id: `custom-${Math.random().toString(36).slice(2, 7)}`, type: "custom", label: "New provider", enabled: false, secrets: {} };
+        list.push(p);
+      }
+      let next: StoredProvider;
+      try {
+        next = applyEdit(p, body);
+      } catch (e) {
+        return fail(e instanceof Error ? e.message : "Invalid provider settings.");
+      }
+      await saveStored(list.map((x) => (x.id === p!.id ? next : x)));
+      return json({ ok: true, provider: publicProvider(next), ...(await adminSettings()) });
+    }
+
+    case "providers.delete": {
+      const list = await loadStored();
+      const p = list.find((x) => x.id === s(body.id));
+      if (!p) return fail("Provider not found.", 404);
+      if (p.type !== "custom") return fail("Built-in providers can be turned off, not deleted.");
+      await saveStored(list.filter((x) => x.id !== p.id));
+      return json({ ok: true, ...(await adminSettings()) });
+    }
+
+    case "providers.test": {
+      // Checks the keys work without buying anything.
+      const p = (await loadStored()).find((x) => x.id === s(body.id));
+      if (!p) return fail("Provider not found.", 404);
+      const sup = build(p);
+      if (!sup.configured()) return json({ ok: true, result: { ok: false, message: "Missing keys or URL." } });
+      try {
+        if (p.type === "moolre") {
+          const items = await listMoolreBundles(moolreCreds(p));
+          return json({ ok: true, result: { ok: true, message: `Connected. ${items.length} bundles available.` } });
+        }
+        if (p.type === "datahub") {
+          const r = await fetch(`${(p.baseUrl || "https://app.datahubgh.com/api/external").replace(/\/$/, "")}/order-status?reference=MSB-TEST00`, {
+            headers: { "x-api-key": decrypt(p.secrets.apiKey ?? "") || process.env.DATAHUB_API_KEY || "" },
+            signal: AbortSignal.timeout(15_000),
+          });
+          const ok = r.status !== 401 && r.status !== 403;
+          return json({ ok: true, result: { ok, message: ok ? `Key accepted (HTTP ${r.status}).` : `Key rejected (HTTP ${r.status}).` } });
+        }
+        if (sup.balance) {
+          const b = await sup.balance();
+          return json({ ok: true, result: { ok: true, message: b == null ? "Connected (no balance returned)." : `Connected. Balance ${b}.` } });
+        }
+        return json({ ok: true, result: { ok: true, message: "Saved. Add a balance endpoint to test the keys without buying." } });
+      } catch (e) {
+        return json({ ok: true, result: { ok: false, message: e instanceof Error ? e.message : "Failed" } });
+      }
+    }
 
     case "password.change": {
       if (!(await checkPassword(s(body.oldPassword)))) return fail("Current password is wrong.", 400);

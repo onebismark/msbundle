@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   getAdminInfo,
+  saveProvider,
   saveSettings,
   syncAdminData,
   type RoutingSettings,
@@ -38,7 +40,7 @@ export function Suppliers() {
         </p>
       </div>
 
-      <RoutingCard routing={info.routing} />
+      <RoutingCard routing={info.routing} providers={info.providers.map((p) => ({ id: p.id, label: p.label }))} />
       <div className="grid md:grid-cols-2 gap-5">
         {info.health.map((h) => (
           <HealthCard key={h.name} h={h} routing={info.routing} />
@@ -51,14 +53,12 @@ export function Suppliers() {
 
 /* ------------------------------- routing ------------------------------- */
 
-const MODES: { value: RoutingSettings["mode"]; label: string; hint: string }[] = [
-  { value: "auto", label: "Automatic", hint: "Each order goes to the best supplier right now. If one refuses, the next one is tried." },
-  { value: "datahub", label: "DataHub only", hint: "Always use DataHub GH." },
-  { value: "moolre", label: "Moolre only", hint: "Always use Moolre (bundles need a Moolre id)." },
-  { value: "manual", label: "Manual", hint: "Nothing is sent automatically. You deliver and mark orders yourself." },
-];
-
-function RoutingCard({ routing }: { routing: RoutingSettings }) {
+function RoutingCard({ routing, providers }: { routing: RoutingSettings; providers: { id: string; label: string }[] }) {
+  const MODES: { value: RoutingSettings["mode"]; label: string; hint: string }[] = [
+    { value: "auto", label: "Automatic", hint: "Each order goes to the best provider right now. If one refuses, the next one is tried." },
+    ...providers.map((p) => ({ value: p.id, label: `${p.label} only`, hint: `Always use ${p.label}.` })),
+    { value: "manual", label: "Manual", hint: "Nothing is sent automatically. You deliver and mark orders yourself." },
+  ];
   const [saving, setSaving] = useState(false);
   const [alert, setAlert] = useState(String(routing.lowBalanceAlert));
   const save = async (patch: Partial<RoutingSettings>) => {
@@ -146,7 +146,8 @@ function HealthCard({ h, routing }: { h: SupplierHealth; routing: RoutingSetting
   const toggle = async () => {
     setBusy(true);
     try {
-      await saveSettings({ routing: { enabled: { ...routing.enabled, [h.name]: !h.enabled } } });
+      await saveProvider({ id: h.name, enabled: !h.enabled });
+      if (routing.enabled[h.name] === false) await saveSettings({ routing: { enabled: { ...routing.enabled, [h.name]: true } } });
     } catch (e) {
       window.alert(e instanceof Error ? e.message : "Couldn't save");
     }
@@ -192,7 +193,7 @@ function HealthCard({ h, routing }: { h: SupplierHealth; routing: RoutingSetting
         </button>
         {!h.configured && (
           <p className="mt-2 text-xs text-fg-subtle">
-            Add {h.name === "datahub" ? "DATAHUB_API_KEY" : "MOOLRE_API_USER, MOOLRE_API_KEY and MOOLRE_ACCOUNT_NUMBER"} in Vercel, then redeploy.
+            Add its keys in <Link to="/admin/providers" className="underline">API keys</Link>.
           </p>
         )}
       </div>

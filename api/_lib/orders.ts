@@ -1,7 +1,8 @@
 import { randomInt } from "node:crypto";
 import { db } from "./db.js";
 import { maskPhone } from "./http.js";
-import { supplierByName, type BundleCodes, type FulfilInput, type Supplier, type SupplierResult } from "./suppliers/index.js";
+import type { BundleCodes, FulfilInput, SupplierResult } from "./suppliers/index.js";
+import { getSupplier } from "./providers.js";
 import { rankSuppliers, recordBalance, recordOutcome } from "./router.js";
 import type { PaystackTx } from "./paystack.js";
 
@@ -195,7 +196,7 @@ export async function confirmPayment(order: OrderRow, tx: PaystackTx): Promise<O
 /* --------------------------- fulfilment --------------------------- */
 
 const BUNDLE_COLS =
-  "size_gb, supplier_price, datahub_network, datahub_plan, datahub_cost, datahub_enabled, moolre_plan, moolre_cost, moolre_enabled";
+  "size_gb, supplier_price, datahub_network, datahub_plan, datahub_cost, datahub_enabled, moolre_plan, moolre_cost, moolre_enabled, provider_codes";
 
 async function inputFor(order: OrderRow): Promise<FulfilInput> {
   let bundle: BundleCodes | null = null;
@@ -239,7 +240,7 @@ async function apply(order: OrderRow, supplier: string, r: SupplierResult): Prom
  * next one only when a supplier refuses outright (so nothing is ever sent twice).
  * `only` forces one supplier (admin "Send via …" button).
  */
-export async function fulfil(order: OrderRow, opts: { force?: boolean; only?: Supplier["name"] } = {}): Promise<OrderRow> {
+export async function fulfil(order: OrderRow, opts: { force?: boolean; only?: string } = {}): Promise<OrderRow> {
   const allowed: DbStatus[] = opts.force ? ["pending", "failed"] : ["pending"];
   if (!allowed.includes(order.status)) return order;
 
@@ -296,7 +297,7 @@ export async function refreshFromSupplier(order: OrderRow, minAgeMs = 20_000): P
   if (order.status !== "processing") return order;
   const last = order.supplier_checked_at ? Date.parse(order.supplier_checked_at) : 0;
   if (Date.now() - last < minAgeMs) return order;
-  const supplier = supplierByName(order.supplier);
+  const supplier = await getSupplier(order.supplier);
   if (!supplier) return order;
   try {
     return await apply(order, supplier.name, await supplier.status(await inputFor(order)));

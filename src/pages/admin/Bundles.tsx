@@ -28,6 +28,7 @@ import {
   formatSignedGHS,
 } from "../../lib/pricing";
 import { CopyButton } from "../../components/admin/CopyButton";
+import { getAdminInfo } from "../../lib/admin";
 
 export function Bundles() {
   const [version, setVersion] = useState(0);
@@ -572,6 +573,15 @@ function BundleModal({
   const [mlPlan, setMlPlan] = useState(bundle?.moolrePlan ?? "");
   const [mlCost, setMlCost] = useState(bundle?.moolreCost?.toString() ?? "");
   const [mlOn, setMlOn] = useState(bundle?.moolreEnabled ?? true);
+  const customProviders = (getAdminInfo()?.providers ?? []).filter((p) => p.type === "custom");
+  const [codes, setCodes] = useState<Record<string, { plan: string; cost: string; enabled: boolean }>>(() =>
+    Object.fromEntries(
+      customProviders.map((p) => {
+        const c = bundle?.providerCodes?.[p.id];
+        return [p.id, { plan: c?.plan ?? "", cost: c?.cost != null ? String(c.cost) : "", enabled: c?.enabled !== false }];
+      }),
+    ),
+  );
   const money = (v: string) => (v.trim() === "" || isNaN(parseFloat(v)) ? null : parseFloat(v));
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
@@ -627,6 +637,9 @@ function BundleModal({
       moolrePlan: mlPlan.trim(),
       moolreCost: money(mlCost),
       moolreEnabled: mlOn,
+      providerCodes: Object.fromEntries(
+        Object.entries(codes).map(([id, c]) => [id, { plan: c.plan.trim(), cost: money(c.cost), enabled: c.enabled }]),
+      ),
     });
   };
 
@@ -779,6 +792,27 @@ function BundleModal({
                 className="rounded-lg bg-surface ring-1 ring-line px-3 py-2 text-sm text-fg placeholder:text-fg-subtle focus:outline-none" aria-label="Moolre cost" />
             </div>
             <p className="text-[11px] text-fg-subtle">Bundle id from “Moolre catalogue” on this page. Leave blank if Moolre shouldn't sell it.</p>
+
+            {customProviders.map((p) => {
+              const c = codes[p.id] ?? { plan: "", cost: "", enabled: true };
+              const upd = (patch: Partial<typeof c>) => setCodes((all) => ({ ...all, [p.id]: { ...c, ...patch } }));
+              return (
+                <div key={p.id} className="pt-2 border-t border-line space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="text-sm font-semibold text-fg">{p.label}</div>
+                    <label className="inline-flex items-center gap-2 text-xs text-fg-muted">
+                      <input type="checkbox" checked={c.enabled} onChange={(e) => upd({ enabled: e.target.checked })} /> Can sell
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <input value={c.plan} onChange={(e) => upd({ plan: e.target.value })} placeholder={sizeGB ? `plan (default ${sizeGB})` : "plan code"}
+                      className="col-span-2 rounded-lg bg-surface ring-1 ring-line px-3 py-2 text-sm font-mono text-fg placeholder:text-fg-subtle focus:outline-none" />
+                    <input value={c.cost} onChange={(e) => upd({ cost: e.target.value })} inputMode="decimal" placeholder="cost GHS"
+                      className="rounded-lg bg-surface ring-1 ring-line px-3 py-2 text-sm text-fg placeholder:text-fg-subtle focus:outline-none" />
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
           {/* Live preview */}

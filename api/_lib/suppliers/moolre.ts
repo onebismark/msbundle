@@ -1,4 +1,3 @@
-import { env } from "../env.js";
 import type { Supplier, SupplierResult } from "./types.js";
 
 /**
@@ -7,6 +6,8 @@ import type { Supplier, SupplierResult } from "./types.js";
  * provider_plan must hold the Moolre bundle id (from /open/sales/bundles).
  */
 const BASE = "https://api.moolre.com/open/sales";
+
+export type MoolreCreds = { apiUser: string; apiKey: string; accountNumber: string };
 
 // Codes where the outcome is unknown — treat as still processing.
 const UNCERTAIN = new Set(["ASL11", "ASL06", "PY01", "PY02", "TR01", "TR02", "TP11", "TP18", "APY10", "APY16", "IS30", "SYS500"]);
@@ -18,15 +19,15 @@ type MoolreResponse = {
   data?: { txstatus?: number | string; transactionid?: string };
 };
 
-async function post(path: string, body: Record<string, unknown>) {
+async function post(c: MoolreCreds, path: string, body: Record<string, unknown>) {
   const res = await fetch(`${BASE}${path}`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      "x-api-user": env.moolreUser(),
-      "x-api-key": env.moolreKey(),
+      "x-api-user": c.apiUser,
+      "x-api-key": c.apiKey,
     },
-    body: JSON.stringify({ ...body, accountnumber: env.moolreAccount() }),
+    body: JSON.stringify({ ...body, accountnumber: c.accountNumber }),
   });
   return (await res.json().catch(() => ({}))) as MoolreResponse;
 }
@@ -38,11 +39,12 @@ function fromTx(txstatus: unknown, code?: string, message?: string, ref?: string
   return { state: "processing", rawStatus: code, message, ref };
 }
 
-export const moolre: Supplier = {
+export function makeMoolre(c: MoolreCreds, label = "Moolre"): Supplier {
+  const self: Supplier = {
   name: "moolre",
-  label: "Moolre",
+  label,
 
-  configured: () => !!(process.env.MOOLRE_API_USER && process.env.MOOLRE_API_KEY && process.env.MOOLRE_ACCOUNT_NUMBER),
+  configured: () => !!(c.apiUser && c.apiKey && c.accountNumber),
 
   supports: (input) => !!input.bundle?.moolre_plan && input.bundle?.moolre_enabled !== false,
 
@@ -55,7 +57,7 @@ export const moolre: Supplier = {
     if (!input.bundle?.moolre_plan) {
       return { state: "failed", rejected: true, message: "Bundle has no Moolre bundle id set." };
     }
-    const body = await post("/data", {
+    const body = await post(c, "/data", {
       type: 1,
       channel: input.network,
       receiver: input.phone,
@@ -66,7 +68,7 @@ export const moolre: Supplier = {
     });
     const code = body.code ?? "";
     const ref = body.data?.transactionid && body.data.transactionid !== "Pending" ? body.data.transactionid : input.clientRef;
-    if (code === "ASL08") return moolre.status(input); // reference already used → it was sent before; look it up
+    if (code === "ASL08") return self.status(input); // reference already used → it was sent before; look it up
     if (UNCERTAIN.has(code) || Number(body.data?.txstatus) === 1) {
       return fromTx(body.data?.txstatus, code, body.message, ref);
     }
@@ -74,19 +76,21 @@ export const moolre: Supplier = {
   },
 
   async status(input) {
-    const body = await post("/status", { type: 1, idtype: 1, id: input.clientRef });
+    const body = await post(c, "/status", { type: 1, idtype: 1, id: input.clientRef });
     if (Number(body.data?.txstatus) === 3) {
       return { state: "processing", rawStatus: "not_found", message: "Not found at supplier yet" };
     }
     return fromTx(body.data?.txstatus, body.code, body.message, body.data?.transactionid ?? input.supplierRef ?? undefined);
   },
 };
+  return self;
+}
 
 export type MoolreBundle = { network: "MTN" | "TELECEL" | "AT"; bundle: string; price: number; data: string; validity: string; category: string };
 
 /** Moolre's current bundle catalogue for your wallet (used to fill in plan codes and costs). */
-export async function listMoolreBundles(): Promise<MoolreBundle[]> {
-  const body = (await post("/bundles", {})) as MoolreResponse & {
+export async function listMoolreBundles(c: MoolreCreds): Promise<MoolreBundle[]> {
+  const body = (await post(c, "/bundles", {})) as MoolreResponse & {
     data?: Record<string, { bundle: string; price: string; data?: string; validity?: string; category?: string }[]>;
   };
   const out: MoolreBundle[] = [];

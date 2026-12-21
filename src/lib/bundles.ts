@@ -27,7 +27,11 @@ export type StoredBundle = Plan & {
   moolrePlan?: string;
   moolreCost?: number;
   moolreEnabled?: boolean;
+  /** codes for dashboard-added providers, keyed by provider id */
+  providerCodes?: Record<string, ProviderCode>;
 };
+
+export type ProviderCode = { plan?: string; cost?: number | null; enabled?: boolean };
 
 let cache: StoredBundle[] = [];
 let status: "idle" | "loading" | "ready" | "error" = "idle";
@@ -99,6 +103,7 @@ export type BundleInput = {
   moolrePlan?: string;
   moolreCost?: number | null;
   moolreEnabled?: boolean;
+  providerCodes?: Record<string, ProviderCode>;
 };
 
 export type BundleUpdate = Partial<BundleInput> & { active?: boolean };
@@ -131,6 +136,7 @@ export async function updateBundle(id: string, updates: BundleUpdate): Promise<v
     moolrePlan: updates.moolrePlan ?? current.moolrePlan ?? "",
     moolreCost: updates.moolreCost !== undefined ? updates.moolreCost : current.moolreCost ?? null,
     moolreEnabled: updates.moolreEnabled ?? current.moolreEnabled ?? true,
+    providerCodes: updates.providerCodes ?? current.providerCodes ?? {},
     ...(updates.active != null ? { active: updates.active } : {}),
   });
 }

@@ -15,6 +15,7 @@ import {
   refreshOrder,
 } from "../../lib/orders";
 import { getNetwork } from "../../lib/networks";
+import { getAdminInfo } from "../../lib/admin";
 import {
   FEE_PERCENT_LABEL,
   calculateMargin,
@@ -119,7 +120,8 @@ export function OrderDetail() {
     void run(() => updateOrderPhone(order.id, newPhone), "Recipient number updated");
   };
 
-  const handleRetry = async (supplier?: "datahub" | "moolre") => {
+  const providers = (getAdminInfo()?.providers ?? []).filter((p) => p.configured);
+  const handleRetry = async (supplier?: string) => {
     setBusyAction(supplier ?? "retry");
     await run(() => retryOrder(order.id, supplier), "Sent to supplier");
     setBusyAction(null);
@@ -195,7 +197,7 @@ export function OrderDetail() {
       />
 
       {/* Two-column layout */}
-      <div className="mt-6 grid lg:grid-cols-[1.4fr,1fr] gap-5">
+      <div className="mt-6 grid lg:grid-cols-[1.4fr_1fr] gap-5">
         <div className="space-y-5">
           {/* Recipient with edit phone */}
           <RecipientCard order={order} onSavePhone={handleSavePhone} />
@@ -404,14 +406,12 @@ export function OrderDetail() {
                     className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-brand-blue to-brand-green disabled:opacity-50">
                     {busyAction === "retry" ? "Sending…" : order.status === "failed" ? "Retry (best supplier)" : "Send (best supplier)"}
                   </button>
-                  <button type="button" disabled={!!busyAction} onClick={() => handleRetry("datahub")}
-                    className="px-4 py-2 rounded-lg text-sm font-semibold bg-surface ring-1 ring-line disabled:opacity-50">
-                    {busyAction === "datahub" ? "Sending…" : "Via DataHub"}
-                  </button>
-                  <button type="button" disabled={!!busyAction} onClick={() => handleRetry("moolre")}
-                    className="px-4 py-2 rounded-lg text-sm font-semibold bg-surface ring-1 ring-line disabled:opacity-50">
-                    {busyAction === "moolre" ? "Sending…" : "Via Moolre"}
-                  </button>
+                  {providers.map((p) => (
+                    <button key={p.id} type="button" disabled={!!busyAction} onClick={() => handleRetry(p.id)}
+                      className="px-4 py-2 rounded-lg text-sm font-semibold bg-surface ring-1 ring-line disabled:opacity-50">
+                      {busyAction === p.id ? "Sending…" : `Via ${p.label}`}
+                    </button>
+                  ))}
                 </>
               )}
               {(order.status === "pending" || order.status === "failed") && !order.refunded && order.paystackRef && order.paidAt && (

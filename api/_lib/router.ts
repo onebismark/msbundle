@@ -1,6 +1,7 @@
 import { db, getSetting, setSetting } from "./db.js";
 import { routingSettings } from "./config.js";
-import { SUPPLIERS, type FulfilInput, type Supplier } from "./suppliers/index.js";
+import { loadProviders } from "./providers.js";
+import type { FulfilInput, Supplier } from "./suppliers/index.js";
 
 /**
  * Chooses which supplier gets an order.
@@ -9,7 +10,7 @@ import { SUPPLIERS, type FulfilInput, type Supplier } from "./suppliers/index.js
  */
 
 export type Health = {
-  name: Supplier["name"];
+  name: string;
   label: string;
   configured: boolean;
   enabled: boolean;
@@ -59,8 +60,9 @@ export async function allHealth(): Promise<Health[]> {
     .limit(2000);
   const rows = (data ?? []) as { supplier: string; status: string; sent_at: string; delivered_at: string | null }[];
 
+  const providers = await loadProviders();
   return Promise.all(
-    Object.values(SUPPLIERS).map(async (s) => {
+    providers.map(async ({ stored, supplier: s }) => {
       const mine = rows.filter((r) => r.supplier === s.name);
       const completed = mine.filter((r) => r.status === "completed");
       const failed = mine.filter((r) => r.status === "failed" || r.status === "refunded").length;
@@ -79,7 +81,7 @@ export async function allHealth(): Promise<Health[]> {
         name: s.name,
         label: s.label,
         configured: s.configured(),
-        enabled: routing.enabled[s.name] !== false,
+        enabled: stored.enabled && routing.enabled[s.name] !== false,
         sent7d: mine.length,
         completed7d: completed.length,
         failed7d: failed,
@@ -98,12 +100,13 @@ export async function allHealth(): Promise<Health[]> {
 }
 
 /** Suppliers to try for this order, best first. Empty = deliver manually. */
-export async function rankSuppliers(input: FulfilInput, only?: Supplier["name"]): Promise<Supplier[]> {
+export async function rankSuppliers(input: FulfilInput, only?: string): Promise<Supplier[]> {
   const routing = await routingSettings();
   if (!only && routing.mode === "manual") return [];
 
   const health = await allHealth();
-  const usable = Object.values(SUPPLIERS).filter((s) => {
+  const all = (await loadProviders()).map((p) => p.supplier);
+  const usable = all.filter((s) => {
     if (only) return s.name === only && s.configured() && s.supports(input);
     if (routing.mode !== "auto" && s.name !== routing.mode) return false;
     const h = health.find((x) => x.name === s.name)!;
