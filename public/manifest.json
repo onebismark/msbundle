@@ -1,0 +1,25 @@
+{
+  "name": "MS Bundle",
+  "short_name": "MS Bundle",
+  "description": "Cheap, reliable mobile data bundles in Ghana — MTN, Telecel, AirtelTigo.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "icons": [
+    {
+      "src": "/ms-app-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/ms-app-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

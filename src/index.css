@@ -1,0 +1,225 @@
+@import "tailwindcss";
+
+/* Enable class-based dark mode */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* ----------------------------------------------------------------------
+     Brand colors — same in both themes
+     ---------------------------------------------------------------------- */
+  --color-brand-blue-50:  #E8EFFF;
+  --color-brand-blue-100: #C6D6FF;
+  --color-brand-blue-200: #8FB0FF;
+  --color-brand-blue-300: #5A8AFF;
+  --color-brand-blue-400: #3D72FF;
+  --color-brand-blue:     #1E5BFF;
+  --color-brand-blue-600: #1448E8;
+  --color-brand-blue-700: #0A33BF;
+  --color-brand-blue-800: #082596;
+
+  --color-brand-green-50:  #E6FBEE;
+  --color-brand-green-100: #C6F5D8;
+  --color-brand-green-200: #8EE9B1;
+  --color-brand-green-300: #4FD884;
+  --color-brand-green-400: #2DCC6B;
+  --color-brand-green:     #1ED760;
+  --color-brand-green-600: #16B850;
+  --color-brand-green-700: #109340;
+  --color-brand-green-800: #0B6E30;
+
+  /* Ink — fixed dark scale */
+  --color-ink-950: #050816;
+  --color-ink-900: #0a0f24;
+  --color-ink-800: #131a35;
+  --color-ink-700: #1c2547;
+  --color-ink-600: #29345a;
+  --color-ink-500: #4a557b;
+  --color-ink-400: #828aa8;
+  --color-ink-300: #b5bbd0;
+  --color-ink-200: #d8dceb;
+  --color-ink-100: #ebeef6;
+
+  /* Semantic — theme-aware */
+  --color-page:          var(--page);
+  --color-card:          var(--card);
+  --color-surface:       var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-header:        var(--header-bg);
+  --color-summary:       var(--summary);
+  --color-line:          var(--line);
+  --color-line-strong:   var(--line-strong);
+  --color-fg:            var(--fg);
+  --color-fg-muted:      var(--fg-muted);
+  --color-fg-subtle:     var(--fg-subtle);
+
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* ----------------------------------------------------------------------
+   Dark theme (default)
+   ---------------------------------------------------------------------- */
+:root, html.dark {
+  --page:          #050816;
+  --card:          rgba(10, 15, 36, 0.65);
+  --surface:       rgba(255, 255, 255, 0.04);
+  --surface-hover: rgba(255, 255, 255, 0.08);
+  --header-bg:     rgba(5, 8, 22, 0.70);
+  --summary:       rgba(5, 8, 22, 0.55);
+  --line:          rgba(255, 255, 255, 0.08);
+  --line-strong:   rgba(255, 255, 255, 0.16);
+  --fg:            #ebeef6;
+  --fg-muted:      #b5bbd0;
+  --fg-subtle:     #828aa8;
+  color-scheme: dark;
+}
+
+/* ----------------------------------------------------------------------
+   Light theme
+   ---------------------------------------------------------------------- */
+html.light {
+  --page:          #f6f8fc;
+  --card:          #ffffff;
+  --surface:       #f1f4fa;
+  --surface-hover: #e5ebf5;
+  --header-bg:     rgba(255, 255, 255, 0.85);
+  --summary:       #f7f9fc;
+  --line:          rgba(15, 23, 42, 0.10);
+  --line-strong:   rgba(15, 23, 42, 0.18);
+  --fg:            #0f172a;
+  --fg-muted:      #475569;
+  --fg-subtle:     #64748b;
+  color-scheme: light;
+}
+
+html, body, #root {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--page);
+  color: var(--fg);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "ss01", "cv11";
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* Selection */
+::selection {
+  background: var(--color-brand-green);
+  color: var(--color-ink-950);
+}
+
+/* Light-mode card elevation */
+html.light .card-shadow {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 32px -16px rgba(15, 23, 42, 0.10);
+}
+html.light .card-shadow-strong {
+  box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.08), 0 20px 48px -16px rgba(15, 23, 42, 0.14);
+}
+
+/* ----------------------------------------------------------------------
+   Subtle dot grid texture — site-wide background
+   ---------------------------------------------------------------------- */
+.bg-dots {
+  background-image: radial-gradient(circle, currentColor 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* ----------------------------------------------------------------------
+   Spotlight (mouse-tracking radial gradient on hover)
+   Applied via inline style: background image based on --mx / --my CSS vars
+   ---------------------------------------------------------------------- */
+.spotlight {
+  background-image: radial-gradient(
+    520px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(30, 215, 96, 0.10),
+    transparent 40%
+  );
+}
+html.light .spotlight {
+  background-image: radial-gradient(
+    520px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(30, 91, 255, 0.08),
+    transparent 40%
+  );
+}
+
+/* ----------------------------------------------------------------------
+   Gradient borders (1px conic-like gradient ring around cards)
+   ---------------------------------------------------------------------- */
+.gradient-ring::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgba(30, 91, 255, 0.4),
+    rgba(30, 215, 96, 0.3) 50%,
+    rgba(255, 255, 255, 0.05)
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* ----------------------------------------------------------------------
+   Keyframes
+   ---------------------------------------------------------------------- */
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 600ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+@keyframes whatsapp-ping {
+  0% { transform: scale(1); opacity: 0.6; }
+  75%, 100% { transform: scale(1.6); opacity: 0; }
+}
+.animate-wa-ping {
+  animation: whatsapp-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes shine {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(200%); }
+}
+.animate-shine {
+  animation: shine 2.5s ease-in-out infinite;
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+/* ----------------------------------------------------------------------
+   Hide scrollbar (used for filter chip overflow)
+   ---------------------------------------------------------------------- */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
