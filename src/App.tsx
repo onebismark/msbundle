@@ -30,6 +30,7 @@ const Earnings = admin(() => import("./pages/admin/Earnings"), "Earnings");
 const Settings = admin(() => import("./pages/admin/Settings"), "Settings");
 const Suppliers = admin(() => import("./pages/admin/Suppliers"), "Suppliers");
 const Providers = admin(() => import("./pages/admin/Providers"), "Providers");
+const SiteLayoutAdmin = admin(() => import("./pages/admin/SiteLayout"), "SiteLayout");
 
 const routes: RouteObject[] = [
   {
@@ -56,6 +57,7 @@ const routes: RouteObject[] = [
       { path: "bundles", Component: Bundles },
       { path: "suppliers", Component: Suppliers },
       { path: "providers", Component: Providers },
+      { path: "site", Component: SiteLayoutAdmin },
       { path: "earnings", Component: Earnings },
       { path: "settings", Component: Settings },
       { path: "*", element: <NotFound admin /> },

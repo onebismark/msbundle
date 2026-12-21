@@ -71,7 +71,7 @@ export function BuyModal({
       aria-modal="true"
       role="dialog"
     >
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-md" />
+      <div className="absolute inset-0 bg-black/60" />
 
       <div
         className={`relative w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-card ring-1 ring-line shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)] overflow-hidden transition-all duration-200 ${

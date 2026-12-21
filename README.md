@@ -79,7 +79,17 @@ In **/admin/bundles**, each bundle has:
 - **+ Custom API provider** connects any other wholesaler, whatever language their server is written in. You fill in their URL, headers and body using placeholders (`{{phone}}`, `{{networkCode}}`, `{{plan}}`, `{{reference}}`, `{{apiKey}}`…). Then you say where their JSON reply puts the reference and status (`data.status`) and which values mean delivered or failed. Finally, set that provider's plan code and cost on each bundle.
 - **Test connection** checks the keys without buying anything.
 
-## 7. Shop controls
+## 7. Site layout (/admin/site)
+
+Edit everything visitors see without touching code:
+- shop name, tagline and logo (uploads are shrunk to 128 px)
+- colours, light/dark default and corner style
+- which home sections show (hero, bundles, how it works, why us, FAQ, contact) and in what order
+- every heading and paragraph, the FAQ (also used on Help), contact details, social links, the floating WhatsApp button, order page text, the menu, the footer and SEO
+
+Visitors' browsers keep the last layout, so pages open instantly and update in the background.
+
+## 8. Shop controls
 
 Open or close checkout with a message, set an announcement banner, and change the service fee. All of these are in /admin/suppliers.
 

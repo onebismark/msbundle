@@ -73,7 +73,7 @@ export function TrackOrder() {
       <div className="text-center animate-fade-in-up">
         <span className="inline-flex items-center gap-2.5 text-xs font-semibold uppercase tracking-[0.18em] text-fg-muted bg-surface ring-1 ring-line rounded-full px-4 py-1.5">
           <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full rounded-full bg-brand-blue opacity-75 animate-ping" />
+            <span className="absolute inline-flex h-full w-full rounded-full bg-brand-blue opacity-75" />
             <span className="relative inline-flex rounded-full h-2 w-2 bg-brand-blue" />
           </span>
           Order tracker
@@ -101,7 +101,7 @@ export function TrackOrder() {
             <div className="font-semibold text-fg">Order received</div>
             <div className="text-sm text-fg-muted">
               We've got <span className="font-mono text-fg">{match.id}</span> —
-              bundle is on its way (5 to 30 minutes).
+              bundle is on its way.
             </div>
           </div>
         </div>
@@ -215,7 +215,7 @@ function OrderCard({
   const net = getNetwork(order.network);
   return (
     <div
-      className={`card-shadow rounded-3xl bg-card ring-1 ring-line backdrop-blur-xl overflow-hidden ${className}`}
+      className={`card-shadow rounded-3xl bg-card ring-1 ring-line overflow-hidden ${className}`}
     >
       <div className="p-6 flex items-start justify-between gap-4 border-b border-line">
         <div>
@@ -342,7 +342,7 @@ function OrderTimeline({ status }: { status: OrderStatus }) {
                   <CheckIcon />
                 ) : isActive ? (
                   <span className="relative flex h-2 w-2">
-                    <span className="absolute inline-flex h-full w-full rounded-full bg-white opacity-75 animate-ping" />
+                    <span className="absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
                   </span>
                 ) : (

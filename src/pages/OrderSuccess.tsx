@@ -4,8 +4,10 @@ import { fetchPublicOrder, formatPhoneDisplay, type Order, type OrderStatus } fr
 import { getNetwork } from "../lib/networks";
 import { FEE_PERCENT_LABEL, formatGHS } from "../lib/pricing";
 import { CONTACT, waMeLink } from "../lib/contact";
+import { useSite } from "../lib/site";
 
 export function OrderSuccess() {
+  const site = useSite();
   const { id } = useParams<{ id: string }>();
   const [order, setOrder] = useState<Order | undefined>(undefined);
   const [state, setState] = useState<"loading" | "ready" | "missing" | "error">("loading");
@@ -57,18 +59,14 @@ export function OrderSuccess() {
     <div className="max-w-2xl mx-auto px-4 sm:px-6 pt-10 sm:pt-16 pb-20">
       {/* Success hero */}
       <div className="text-center animate-fade-in-up">
-        <div className="relative inline-grid place-items-center h-20 w-20 rounded-full bg-brand-green text-ink-950 shadow-[0_0_36px_rgba(30,215,96,0.55)]">
-          <span className="absolute inset-0 rounded-full bg-brand-green/40 animate-ping" />
-          <span className="relative">
-            <CheckIcon />
-          </span>
+        <div className="inline-grid place-items-center h-16 w-16 rounded-full bg-brand-green text-white">
+          <CheckIcon />
         </div>
-        <h1 className="mt-7 text-3xl sm:text-4xl lg:text-5xl font-bold text-fg tracking-tight">
-          Order placed!
+        <h1 className="mt-6 text-3xl sm:text-4xl font-bold text-fg tracking-tight">
+          {site.order.successTitle}
         </h1>
         <p className="mt-3 text-fg-muted max-w-md mx-auto">
-          Your bundle is being processed. Delivery typically takes{" "}
-          <span className="text-fg font-semibold">5 to 30 minutes</span>.
+          {site.order.successText} Usually takes <span className="text-fg font-semibold">{site.order.deliveryTime}</span>.
         </p>
       </div>
 
@@ -148,7 +146,7 @@ export function OrderSuccess() {
           />
           <NextStep
             label="Delivered to your line"
-            sub="Bundle drops in 5 to 30 minutes"
+            sub={`Usually within ${site.order.deliveryTime}`}
             state={stateFor(order.status, "delivered")}
           />
         </ol>
@@ -179,9 +177,9 @@ export function OrderSuccess() {
         className="mt-10 text-center text-sm text-fg-muted animate-fade-in-up"
         style={{ animationDelay: "240ms" }}
       >
-        Need help?{" "}
+        {site.order.supportText}{" "}
         <a
-          href={waMeLink(`Hi MS Bundle, I need help with order ${order.id}`)}
+          href={waMeLink(`Hi ${site.brand.name}, I need help with order ${order.id}`)}
           target="_blank"
           rel="noopener noreferrer"
           className="text-brand-green-600 dark:text-brand-green font-semibold hover:underline"
@@ -275,7 +273,7 @@ function NextStep({
         <CheckSmallIcon />
       ) : state === "active" ? (
         <span className="relative flex h-1.5 w-1.5">
-          <span className="absolute inline-flex h-full w-full rounded-full bg-white opacity-75 animate-ping" />
+          <span className="absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
           <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-white" />
         </span>
       ) : state === "failed" ? (

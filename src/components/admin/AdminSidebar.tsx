@@ -8,6 +8,7 @@ const NAV = [
   { to: "/admin", label: "Dashboard", end: true, icon: <DashboardIcon /> },
   { to: "/admin/orders", label: "Orders", icon: <OrdersIcon />, badgeKey: "pending" as const },
   { to: "/admin/bundles", label: "Bundles", icon: <BundlesIcon /> },
+  { to: "/admin/site", label: "Site layout", icon: <DashboardIcon /> },
   { to: "/admin/suppliers", label: "Suppliers & store", icon: <BundlesIcon /> },
   { to: "/admin/providers", label: "API keys", icon: <SettingsIcon /> },
   { to: "/admin/earnings", label: "Earnings", icon: <EarningsIcon /> },
@@ -51,7 +52,7 @@ export function AdminSidebar({
           type="button"
           aria-label="Close menu"
           onClick={onClose}
-          className="lg:hidden fixed inset-0 z-30 bg-black/50 backdrop-blur-sm"
+          className="lg:hidden fixed inset-0 z-30 bg-black/50"
         />
       )}
 

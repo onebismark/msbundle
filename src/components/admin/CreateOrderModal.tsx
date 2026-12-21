@@ -105,7 +105,7 @@ export function CreateOrderModal({
       role="dialog"
       aria-modal="true"
     >
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+      <div className="absolute inset-0 bg-black/60" />
 
       <div
         className="relative w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl bg-card ring-1 ring-line shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)] max-h-[92vh] overflow-y-auto"

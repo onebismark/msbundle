@@ -12,7 +12,7 @@
   --color-brand-blue-200: #8FB0FF;
   --color-brand-blue-300: #5A8AFF;
   --color-brand-blue-400: #3D72FF;
-  --color-brand-blue:     #1E5BFF;
+  --color-brand-blue:     var(--accent, #1E5BFF);
   --color-brand-blue-600: #1448E8;
   --color-brand-blue-700: #0A33BF;
   --color-brand-blue-800: #082596;
@@ -22,7 +22,7 @@
   --color-brand-green-200: #8EE9B1;
   --color-brand-green-300: #4FD884;
   --color-brand-green-400: #2DCC6B;
-  --color-brand-green:     #1ED760;
+  --color-brand-green:     var(--accent2, #16B850);
   --color-brand-green-600: #16B850;
   --color-brand-green-700: #109340;
   --color-brand-green-800: #0B6E30;
@@ -52,7 +52,14 @@
   --color-fg-muted:      var(--fg-muted);
   --color-fg-subtle:     var(--fg-subtle);
 
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* System fonts: nothing to download, renders instantly */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Corner style comes from Site Layout → Theme */
+  --radius-lg: var(--r-lg, 8px);
+  --radius-xl: var(--r-xl, 12px);
+  --radius-2xl: var(--r-2xl, 16px);
+  --radius-3xl: var(--r-3xl, 22px);
 }
 
 /* ----------------------------------------------------------------------
@@ -60,11 +67,11 @@
    ---------------------------------------------------------------------- */
 :root, html.dark {
   --page:          #050816;
-  --card:          rgba(10, 15, 36, 0.65);
-  --surface:       rgba(255, 255, 255, 0.04);
-  --surface-hover: rgba(255, 255, 255, 0.08);
-  --header-bg:     rgba(5, 8, 22, 0.70);
-  --summary:       rgba(5, 8, 22, 0.55);
+  --card:          #0c1226;
+  --surface:       #121a33;
+  --surface-hover: #18213f;
+  --header-bg:     #070b1c;
+  --summary:       #080d20;
   --line:          rgba(255, 255, 255, 0.08);
   --line-strong:   rgba(255, 255, 255, 0.16);
   --fg:            #ebeef6;
@@ -81,7 +88,7 @@ html.light {
   --card:          #ffffff;
   --surface:       #f1f4fa;
   --surface-hover: #e5ebf5;
-  --header-bg:     rgba(255, 255, 255, 0.85);
+  --header-bg:     #ffffff;
   --summary:       #f7f9fc;
   --line:          rgba(15, 23, 42, 0.10);
   --line-strong:   rgba(15, 23, 42, 0.18);
@@ -101,13 +108,14 @@ body {
   background: var(--page);
   color: var(--fg);
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-  font-feature-settings: "ss01", "cv11";
-  transition: background-color 200ms ease, color 200ms ease;
 }
 
 html {
   scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
 }
 
 /* Selection */
@@ -188,15 +196,13 @@ html.light .spotlight {
   }
 }
 
-.animate-fade-in-up {
-  animation: fade-in-up 600ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
-}
+.animate-fade-in-up { animation: none; }
 
 @keyframes whatsapp-ping {
   0% { transform: scale(1); opacity: 0.6; }
   75%, 100% { transform: scale(1.6); opacity: 0; }
 }
-.animate-wa-ping {
+. {
   animation: whatsapp-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
@@ -204,7 +210,7 @@ html.light .spotlight {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(200%); }
 }
-.animate-shine {
+. {
   animation: shine 2.5s ease-in-out infinite;
 }
 

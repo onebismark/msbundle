@@ -17,29 +17,29 @@
 
     <!-- Android / Chrome PWA manifest -->
     <link rel="manifest" href="/manifest.json" />
-
-    <!-- Premium typography -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- Loaded without blocking the first paint -->
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
     <link rel="preload" as="image" href="/ms-icon-96.png" />
 
-    <!-- Apply stored theme before React renders so there's no flash -->
+    <!-- Apply saved theme, colours and title before anything paints (no flash) -->
     <script>
       (function () {
-        try {
-          var t = localStorage.getItem("msbundle.theme");
-          if (t !== "dark" && t !== "light") t = "dark";
-          var root = document.documentElement;
-          root.classList.add(t);
-          root.style.colorScheme = t;
-          var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute("content", t === "dark" ? "#050816" : "#f6f8fc");
-        } catch (e) {
-          document.documentElement.classList.add("dark");
+        var root = document.documentElement;
+        var site = null;
+        try { site = JSON.parse(localStorage.getItem("msbundle.site") || "null"); } catch (e) {}
+        var t = null;
+        try { t = localStorage.getItem("msbundle.theme"); } catch (e) {}
+        if (t !== "dark" && t !== "light") {
+          var mode = (site && site.theme && site.theme.mode) || "light";
+          t = mode === "system" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : mode;
         }
+        root.classList.add(t);
+        root.style.colorScheme = t;
+        if (site && site.theme) {
+          if (site.theme.accent) root.style.setProperty("--accent", site.theme.accent);
+          if (site.theme.accent2) root.style.setProperty("--accent2", site.theme.accent2);
+        }
+        if (site && site.seo && site.seo.title) document.title = site.seo.title;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#070b1c" : "#ffffff");
       })();
     </script>
 

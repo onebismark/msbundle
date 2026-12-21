@@ -36,3 +36,10 @@ export async function routingSettings(): Promise<RoutingSettings> {
   const r = (await getSetting<Partial<RoutingSettings>>("routing")) ?? {};
   return { ...DEFAULT_ROUTING, ...r, enabled: { ...DEFAULT_ROUTING.enabled, ...(r.enabled ?? {}) } };
 }
+
+import { DEFAULT_SITE, sanitizeSite, type SiteConfig } from "../../shared/site.js";
+
+export async function siteSettings(): Promise<SiteConfig> {
+  const saved = await getSetting<unknown>("site");
+  return saved ? sanitizeSite(saved) : DEFAULT_SITE;
+}

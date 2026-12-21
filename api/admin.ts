@@ -2,7 +2,7 @@ import { db } from "./_lib/db.js";
 import { setSetting } from "./_lib/db.js";
 import { bearer, checkPassword, issueToken, setPassword, usingInitialPassword, verifyToken } from "./_lib/auth.js";
 import { env } from "./_lib/env.js";
-import { pricingSettings, routingSettings, storeSettings, type RoutingSettings, type StoreSettings } from "./_lib/config.js";
+import { pricingSettings, routingSettings, siteSettings, storeSettings, type RoutingSettings, type StoreSettings } from "./_lib/config.js";
 import { fail, handle, json, normalizePhone, readJson, round2 } from "./_lib/http.js";
 import { adminView, fulfil, getOrder, newOrderId, refreshFromSupplier, transition, type DbStatus, type OrderRow } from "./_lib/orders.js";
 import { ensureWebhookEndpoint, paystackMode, refundTransaction } from "./_lib/paystack.js";
@@ -10,6 +10,7 @@ import { reconcile } from "./_lib/reconcile.js";
 import { allHealth } from "./_lib/router.js";
 import { listMoolreBundles } from "./_lib/suppliers/moolre.js";
 import { decrypt } from "./_lib/crypto.js";
+import { DEFAULT_SITE, sanitizeSite } from "../shared/site.js";
 import { applyEdit, build, loadStored, moolreCreds, publicProvider, saveStored, type ProviderType, type StoredProvider } from "./_lib/providers.js";
 
 type Body = Record<string, unknown> & { action?: string };
@@ -49,10 +50,10 @@ async function allBundles() {
 }
 
 async function adminSettings() {
-  const [store, pricing, routing, health, providers] = await Promise.all([
-    storeSettings(), pricingSettings(), routingSettings(), allHealth(), loadStored(),
+  const [store, pricing, routing, health, providers, site] = await Promise.all([
+    storeSettings(), pricingSettings(), routingSettings(), allHealth(), loadStored(), siteSettings(),
   ]);
-  return { store, pricing, routing, health, providers: providers.map(publicProvider) };
+  return { store, pricing, routing, health, providers: providers.map(publicProvider), site };
 }
 
 function cleanCodes(raw: Record<string, unknown>) {
@@ -135,6 +136,17 @@ export const POST = handle(async (request) => {
           lowBalanceAlert: Number.isFinite(n(r.lowBalanceAlert)) ? n(r.lowBalanceAlert) : cur.lowBalanceAlert,
         });
       }
+      return json({ ok: true, ...(await adminSettings()) });
+    }
+
+    case "site.save": {
+      const site = sanitizeSite(body.site, await siteSettings());
+      await setSetting("site", site);
+      return json({ ok: true, ...(await adminSettings()) });
+    }
+
+    case "site.reset": {
+      await setSetting("site", DEFAULT_SITE);
       return json({ ok: true, ...(await adminSettings()) });
     }
 
