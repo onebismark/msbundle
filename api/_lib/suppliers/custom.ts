@@ -8,7 +8,7 @@ import type { FulfilInput, Supplier, SupplierResult } from "./types.js";
  *
  * Template variables: {{phone}} 0241234567 · {{phone233}} 233241234567 · {{phoneIntl}} +233241234567
  *   {{network}} MTN|TELECEL|AT · {{networkCode}} your mapping · {{plan}} bundle code (default: size in GB)
- *   {{sizeGB}} · {{sizeMB}} · {{reference}} unique order reference · {{orderId}} · {{ref}} provider's ref (status calls)
+ *   {{sizeGB}} · {{sizeMB}} (1 GB = 1024) · {{sizeMB1000}} (1 GB = 1000) · {{reference}} unique order reference · {{orderId}} · {{ref}} provider's ref (status calls)
  *   {{apiKey}} · {{secret}} · {{username}} · {{accountId}}
  */
 
@@ -69,6 +69,7 @@ function vars(cfg: CustomConfig, input: FulfilInput | null, plan?: string): Reco
       plan: plan || String(input.sizeGB),
       sizeGB: String(input.sizeGB),
       sizeMB: String(Math.round(input.sizeGB * 1024)),
+      sizeMB1000: String(Math.round(input.sizeGB * 1000)),
       reference: input.clientRef,
       orderId: input.orderId,
       ref: input.supplierRef || input.clientRef,

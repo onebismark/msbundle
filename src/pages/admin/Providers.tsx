@@ -44,6 +44,36 @@ const CUSTOM_TEMPLATE: CustomConfig = {
   failedValues: "failed,cancelled,refunded,reversed,error",
 };
 
+/** Ready-made settings for providers we know, so nothing has to be typed by hand. */
+const PRESETS: { name: string; label: string; config: CustomConfig }[] = [
+  {
+    name: "mydatacity",
+    label: "MyDataCity",
+    config: {
+      baseUrl: "https://mydatacity.com/api",
+      headers: '{"Authorization": "Bearer {{apiKey}}"}',
+      networkCodes: { MTN: "mtn", TELECEL: "telecel", AT: "at" },
+      purchase: {
+        method: "POST",
+        path: "/purchase",
+        bodyType: "json",
+        body: '{"network": "{{networkCode}}", "volume": {{sizeMB1000}}, "msisdn": "{{phone}}"}',
+        successPath: "status",
+        successValues: "success",
+        refPath: "data.reference",
+        // Left blank on purpose: the order stays "processing" until /status confirms delivery.
+        statusPath: "",
+        messagePath: "message",
+        balancePath: "data.balance",
+      },
+      status: { method: "GET", path: "/status?reference={{ref}}", bodyType: "none", body: "", statusPath: "data.status", messagePath: "message" },
+      balance: { method: "GET", path: "/balance", bodyType: "none", body: "", balancePath: "data.balance" },
+      completedValues: "completed,success,successful,delivered",
+      failedValues: "failed,error,cancelled,refunded,reversed",
+    },
+  },
+];
+
 function useInfo() {
   const [, force] = useState(0);
   useEffect(() => {
@@ -59,10 +89,15 @@ export function Providers() {
   const [adding, setAdding] = useState(false);
   if (!info) return null;
 
-  const addCustom = async () => {
+  const addCustom = async (preset?: (typeof PRESETS)[number]) => {
     setAdding(true);
     try {
-      await saveProvider({ type: "custom", label: "New provider", enabled: false, custom: CUSTOM_TEMPLATE });
+      await saveProvider({
+        type: "custom",
+        label: preset?.label ?? "New provider",
+        enabled: false,
+        custom: preset?.config ?? CUSTOM_TEMPLATE,
+      });
     } catch (e) {
       window.alert(e instanceof Error ? e.message : "Couldn't add");
     }
@@ -83,14 +118,22 @@ export function Providers() {
             shown again in full. Add any other bundle provider with "Custom API".
           </p>
         </div>
-        <button
-          type="button"
-          onClick={addCustom}
-          disabled={adding}
-          className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-brand-blue to-brand-green disabled:opacity-50"
-        >
-          {adding ? "Adding…" : "+ Custom API provider"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {PRESETS.map((p) => (
+            <button key={p.name} type="button" onClick={() => addCustom(p)} disabled={adding}
+              className="px-4 py-2 rounded-lg text-sm font-semibold bg-surface ring-1 ring-line hover:bg-surface-hover disabled:opacity-50">
+              + {p.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => addCustom()}
+            disabled={adding}
+            className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-brand-blue to-brand-green disabled:opacity-50"
+          >
+            {adding ? "Adding…" : "+ Custom API provider"}
+          </button>
+        </div>
       </div>
 
       {info.providers.map((p) => (
@@ -281,7 +324,7 @@ function CustomForm({ value, onChange }: { value: CustomConfig; onChange: (v: Cu
         </p>
         <p className="mt-2 font-mono leading-relaxed">
           {"{{phone}}"} 0241234567 · {"{{phone233}}"} 233241234567 · {"{{phoneIntl}}"} +233… · {"{{network}}"} MTN/TELECEL/AT ·{" "}
-          {"{{networkCode}}"} · {"{{plan}}"} bundle code (set per bundle) · {"{{sizeGB}}"} · {"{{sizeMB}}"} · {"{{reference}}"} unique ref ·{" "}
+          {"{{networkCode}}"} · {"{{plan}}"} bundle code (set per bundle) · {"{{sizeGB}}"} · {"{{sizeMB}}"} (1 GB = 1024) · {"{{sizeMB1000}}"} (1 GB = 1000) · {"{{reference}}"} unique ref ·{" "}
           {"{{ref}}"} provider's ref · {"{{apiKey}}"} {"{{secret}}"} {"{{username}}"} {"{{accountId}}"}
         </p>
       </details>
