@@ -1,6 +1,6 @@
 # MSBUNDLE
 
-Ghana mobile-data store (MTN, Telecel, AirtelTigo). Customers pay with Paystack. Bundles are delivered automatically through wholesale supplier APIs.
+Ghana mobile-data store (MTN, Telecel, AirtelTigo) at **[msbundle.vercel.app](https://msbundle.vercel.app)**. Customers pay with Paystack. Bundles are delivered automatically through wholesale supplier APIs, and no single supplier is required.
 
 ```
 Customer ──► /api/checkout ──► Paystack checkout (MoMo / card)
@@ -8,13 +8,15 @@ Customer ──► /api/checkout ──► Paystack checkout (MoMo / card)
               Paystack webhook ◄───┘  (signature + amount checked with your secret key)
                     │
                     ▼
-         Router picks a supplier ──► DataHub GH  ─┐
-         (speed / success / cost)    Moolre      ─┤──► bundle lands on the number
-                    ▲                              │
-     supplier webhook / status checks ◄────────────┘
+         Router picks a supplier ──► DataHub GH      ─┐
+         (speed / success / cost)    Moolre          ─┤
+                                     MyDataCity /    ─┤──► bundle lands on the number
+                                     any custom API  ─┘
+                    ▲                                   │
+     supplier webhook / status checks ◄─────────────────┘
 ```
 
-- **Frontend**: Vite + React + Tailwind (`src/`)
+- **Frontend**: Vite + Tailwind, written in React and run with Preact in the browser for a fast first load (`src/`)
 - **Backend**: Vercel serverless functions (`api/`)
 - **Database**: Supabase Postgres, tables prefixed `msb_` (`supabase/migrations/001_msbundle_init.sql`)
 
@@ -50,7 +52,7 @@ The old `VITE_PAYSTACK_PUBLIC_KEY` is no longer used. Delete it.
 
 ## 3. Webhooks
 
-- **Paystack**: Settings → API Keys & Webhooks → Webhook URL = `https://YOUR-DOMAIN/api/paystack/webhook`
+- **Paystack**: `https://YOUR-DOMAIN/api/paystack/webhook`. If the Paystack account is shared with another site (such as Markmix Digital), don't replace that site's webhook: in /admin/settings, **Add MSBUNDLE webhook to Paystack** adds it as an extra webhook through Paystack's API. With no other site, you can paste the URL in Paystack → Settings → API Keys & Webhooks instead. Payments still confirm without it, because the order page and the admin also check Paystack directly.
 - **DataHub**: webhook URL = `https://YOUR-DOMAIN/api/supplier/webhook?token=SUPPLIER_WEBHOOK_TOKEN`
 
 The admin shows both URLs ready to copy (Settings → Payments & delivery).
@@ -76,7 +78,8 @@ In **/admin/bundles**, each bundle has:
 
 - Paste or rotate any provider key. It's saved encrypted (AES-256-GCM) and used by the very next order, with no redeploy. Keys are only ever shown masked (`••••1234`), and each one shows whether it came from the dashboard or from Vercel.
 - **Turn off** a provider that's down, and orders go to the others straight away.
-- **+ Custom API provider** connects any other wholesaler, whatever language their server is written in. You fill in their URL, headers and body using placeholders (`{{phone}}`, `{{networkCode}}`, `{{plan}}`, `{{reference}}`, `{{apiKey}}`…). Then you say where their JSON reply puts the reference and status (`data.status`) and which values mean delivered or failed. Finally, set that provider's plan code and cost on each bundle.
+- **MyDataCity** is a one-tap preset: pick it, paste your API key, and set its plan codes on each bundle.
+- **+ Custom API provider** connects any other wholesaler, whatever language their server is written in. You fill in their URL, headers and body using placeholders (`{{phone}}`, `{{networkCode}}`, `{{plan}}`, `{{reference}}`, `{{apiKey}}`, `{{sizeMB1000}}` for 1 GB = 1000 MB…). Then you say where their JSON reply puts the reference and status (`data.status`) and which values mean delivered or failed. Finally, set that provider's plan code and cost on each bundle.
 - **Test connection** checks the keys without buying anything.
 
 ## 7. Site layout (/admin/site)
@@ -92,6 +95,13 @@ Visitors' browsers keep the last layout, so pages open instantly and update in t
 ## 8. Shop controls
 
 Open or close checkout with a message, set an announcement banner, and change the service fee. All of these are in /admin/suppliers.
+
+## 9. Orders and earnings
+
+- **/admin/orders**: every order with its payment and delivery status; open one for the full history and the actions above.
+- **/admin/earnings**: revenue and profit for today, the last 7 days, the last 30 days or all time, by network and by bundle.
+
+Customers can check an order any time at **/track**.
 
 ## Local development
 
